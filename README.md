@@ -34,7 +34,7 @@ Joseph Molina (Team Leader), Dale Bittner, Adrian Pelaez, Vivian Rincon Dib, Hec
 
 ### **3\. Dataset**
 
-We will use the [Spotify Tracks Dataset](https://www.kaggle.com/datasets/yashdev01/spotify-tracks-dataset/data) from Kaggle. Across 113,999 datapoints, it contains tracks across 125 music genres, with numerical features such as danceability, energy, loudness, acousticness, instrumentalness, tempo, and valence. These features describe musical characteristics and will serve as inputs for predicting each track's genre and respective classification.
+We will use the [Spotify Tracks Dataset](https://www.kaggle.com/datasets/yashdev01/spotify-tracks-dataset/data) from Kaggle. The project CSV contains 114,000 tracks across 114 genre labels, with numerical features such as danceability, energy, loudness, acousticness, instrumentalness, tempo, and valence. These features describe musical characteristics and can serve as inputs for genre classification or popularity regression.
 
 ### **4\. Initial Plan**
 
@@ -51,3 +51,15 @@ We will explore and visualize the dataset, examine genre classifications, handle
 
 **Workflow:**  
 We will determine a good and equitable split of tasks which allows us to all work on concurrent parts of the project with minimal overlap while maintaining group understanding and unified direction. A git repository will be used to collaboratively train the model. A timeline of deliverables will also be created, distributing and tracking tasks using a Gantt Chart for simultaneous tasks. 
+
+### **5. Updated Direction: Popularity Regression**
+
+Our original project plan focused on predicting one of 114 track genres. Initial model testing showed that this is a difficult prediction task using only ten numerical audio features. On a stratified sample of 10,000 tracks, the K-Nearest Neighbors baseline achieved 11.1% test accuracy and a macro F1-score of 0.112. With 114 genre labels, uniform random guessing would achieve about 0.9% accuracy. The result is above that baseline, but the absolute performance is still limited.
+
+Feature analysis helps explain the challenge. The audio features differ across genres, but none identifies a genre reliably on its own. The strongest feature-level genre separation scores were acousticness (eta-squared 0.488), energy (0.455), instrumentalness (0.452), loudness (0.451), speechiness (0.442), and danceability (0.415). These values show that genre is associated with measurable audio characteristics, while also leaving substantial variation within genres. This makes fine-grained genre prediction difficult even when useful signals are present.
+
+We therefore plan to make predicting track popularity the primary modeling task, while retaining genre classification as an exploratory comparison. Popularity is a scalar score from 0 to 100, which gives us clear regression measures such as mean absolute error, root mean squared error, and R-squared. Initial analysis found weak direct linear relationships between popularity and individual audio features. The largest absolute Pearson correlation among the ten audio features was about 0.095, for instrumentalness. This suggests that popularity is not easy to predict from audio alone, but it provides a clear question to test with regression models.
+
+In an initial 10,000-row regression experiment, the mean-prediction baseline had a test MAE of about 18.85 popularity points. A Random Forest reduced test MAE to about 15.91 points, with an RMSE of about 20.12 and an R-squared of 0.184. These are preliminary results from one train/test split, not final tuned or cross-validated performance. They show a measurable improvement over the mean baseline and give us a practical way to study feature engineering, model comparison, and prediction error.
+
+This change is based on the usefulness of the regression results for demonstrating and evaluating machine learning concepts. It does not mean popularity is an intrinsic property of a song. Popularity can reflect factors not represented by audio features, such as artist recognition, marketing, and playlist exposure. We will avoid using artist, album, track name, track ID, or popularity-derived information as input features in the audio-only regression comparison. We will compare results against a simple baseline and clearly report limitations.
