@@ -1,5 +1,6 @@
 import base64
 import json
+import re
 from io import BytesIO
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_PATH = ROOT / "spotify_model_training.ipynb"
+MARKDOWN_PATH = ROOT / "FINAL_PRESENTATION.md"
 OUTPUT_PATH = ROOT / "FINAL_PRESENTATION.pptx"
 
 WIDTH = 13.333
@@ -36,6 +38,21 @@ def load_notebook_figures():
         raise FileNotFoundError(f"Executed notebook not found: {NOTEBOOK_PATH}")
     notebook = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
     return {cell.get("id"): cell for cell in notebook["cells"]}
+
+
+def load_slide_notes():
+    if not MARKDOWN_PATH.exists():
+        raise FileNotFoundError(f"Presentation outline not found: {MARKDOWN_PATH}")
+    markdown = MARKDOWN_PATH.read_text(encoding="utf-8")
+    headings = list(re.finditer(r"(?m)^## .+$", markdown))
+    notes = []
+    for index, heading in enumerate(headings):
+        title = heading.group()
+        if not (title.startswith("## Slide ") or title.startswith("## Backup Slide A:")):
+            continue
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(markdown)
+        notes.append(markdown[heading.start():end].strip())
+    return notes
 
 
 def figure_bytes(cells, cell_id):
@@ -232,6 +249,7 @@ def new_slide(prs, title, number, speaker, duration, source=""):
 
 def build_deck():
     cells = load_notebook_figures()
+    slide_notes = load_slide_notes()
     prs = Presentation()
     prs.slide_width = Inches(WIDTH)
     prs.slide_height = Inches(HEIGHT)
@@ -421,6 +439,13 @@ def build_deck():
         widths=[1.8, 3.15, 1.15, 1.15, 5.3],
         font_size=10,
     )
+
+    if len(slide_notes) != len(prs.slides):
+        raise ValueError(
+            f"Expected notes for {len(prs.slides)} slides, found {len(slide_notes)} Markdown sections."
+        )
+    for slide, notes in zip(prs.slides, slide_notes):
+        slide.notes_slide.notes_text_frame.text = notes
 
     prs.save(OUTPUT_PATH)
     print(f"Created {OUTPUT_PATH}")

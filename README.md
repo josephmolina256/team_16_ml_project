@@ -67,4 +67,4 @@ Generate or refresh the editable PowerPoint companion with:
 python scripts/build_presentation.py
 ```
 
-The script writes `FINAL_PRESENTATION.pptx`; its slide text mirrors `FINAL_PRESENTATION.md`, and its figures are extracted from the saved notebook outputs. Keep the outline and script synchronized when making presentation edits. `python-pptx` is included in `requirements.txt`.
+The script writes `FINAL_PRESENTATION.pptx`; its slide text mirrors `FINAL_PRESENTATION.md`, each slide's full Markdown section is copied into its speaker notes, and figures are extracted from the saved notebook outputs. Keep the outline and script synchronized when making presentation edits. `python-pptx` is included in `requirements.txt`.

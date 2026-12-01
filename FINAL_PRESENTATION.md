@@ -4,7 +4,7 @@
 **Presentation:** 20 minutes, December 2, 2026 at 9:45 a.m. \
 **Group:** Joseph Molina, Dale Bittner, Adrian Pelaez, Vivian Rincon Dib, and Hector Borjas
 
-This is the finalized Markdown slide outline. `scripts/build_presentation.py` builds the editable PowerPoint companion, mirroring the slide content here and embedding figures from the executed notebook outputs; keep both synchronized when editing.
+This is the finalized Markdown slide outline. `scripts/build_presentation.py` builds the editable PowerPoint companion, mirrors the slide content here, embeds figures from the executed notebook outputs, and copies each slide's full Markdown section into its speaker notes.
 
 **Timing plan:** 18 minutes for the talk and 2 minutes for questions (20 minutes total). All five group members have assigned speaking roles below.
 

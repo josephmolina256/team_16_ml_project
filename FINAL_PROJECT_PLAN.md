@@ -12,7 +12,7 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 - The primary regression notebook has been run from a fresh kernel through Phase 9; all 15 code cells completed and eight figures rendered.
 - The notebook contains the project EDA and modeling evidence; `popularity_feature_analysis.ipynb` remains available as supporting detail.
 - The model lineup has been confirmed with the instructor, and all five members have speaking roles in `FINAL_PRESENTATION.md`.
-- `FINAL_PRESENTATION.md` is the finalized text outline. `scripts/build_presentation.py` generates the editable 13-slide `FINAL_PRESENTATION.pptx`, mirroring the outline and embedding saved notebook figures.
+- `FINAL_PRESENTATION.md` is the finalized text outline. `scripts/build_presentation.py` generates the editable 13-slide `FINAL_PRESENTATION.pptx`, mirrors the outline, copies each slide's Markdown section into speaker notes, and embeds saved notebook figures.
 - The team still needs to rehearse, confirm the deck renders as expected on the presentation machine, and submit the materials.
 
 ## Phases
@@ -167,9 +167,9 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 4. Assign speaking sections to all group members and rehearse timing and transitions.
 5. Submit the notebook and presentation before the assigned presentation time, December 2, 2026 at 9:45 a.m.
 
-**Progress:** The Markdown outline is finalized with verified results, notebook figure/statistic references, and speaking roles for all five members. A basic 13-slide PowerPoint (12 timed slides plus a backup slide) mirrors the outline and embeds saved notebook figures via `scripts/build_presentation.py`. Rehearsal and submission remain team actions.
+**Progress:** The Markdown outline is finalized with verified results, notebook figure/statistic references, and speaking roles for all five members. A basic 13-slide PowerPoint (12 timed slides plus a backup slide) mirrors the outline, copies each slide's Markdown section into speaker notes, and embeds saved notebook figures via `scripts/build_presentation.py`. Rehearsal and submission remain team actions.
 
-**Completion evidence:** The repository contains a time-coded 12-slide script, a model-results backup slide, and a generated PowerPoint with source references and speaker roles. The team still needs to rehearse and submit the materials before the scheduled presentation.
+**Completion evidence:** The repository contains a time-coded 12-slide script, a model-results backup slide, and a generated PowerPoint with source references, speaker roles, and the corresponding raw Markdown sections in speaker notes. The team still needs to rehearse and submit the materials before the scheduled presentation.
 
 ## Remaining Presentation Actions
 
