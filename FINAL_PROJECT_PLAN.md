@@ -8,12 +8,12 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 
 ## Current Assessment
 
-- The README defines the regression target, dataset, initial approach, and preliminary reason for changing from classification.
-- The primary regression notebook has been freshly executed through Phase 6; all 13 code cells completed without errors, with cross-validation tables and diagnostic plots saved.
-- The primary notebook contains the project EDA. `popularity_feature_analysis.ipynb` remains available as supporting detail.
-- The current worktree reports `initial_exploration.ipynb` as deleted, and `genre_feature_analysis.ipynb` is not present. Confirm whether these were intentionally removed. Recreate or restore the needed EDA evidence if it is not available elsewhere.
-- Model and task owners are assigned in the README, and the current model lineup has been confirmed with the instructor.
-- `FINAL_PRESENTATION.md` is the working text outline for the slide deck. The finished slide file and final results are still to be prepared.
+- The README provides a teammate handoff, the regression methodology and results, development setup, and individual study/speaking assignments.
+- The primary regression notebook has been run from a fresh kernel through Phase 9; all 15 code cells completed and eight figures rendered.
+- The notebook contains the project EDA and modeling evidence; `popularity_feature_analysis.ipynb` remains available as supporting detail.
+- The model lineup has been confirmed with the instructor, and all five members have speaking roles in `FINAL_PRESENTATION.md`.
+- `FINAL_PRESENTATION.md` is the finalized text outline. `scripts/build_presentation.py` generates the editable 13-slide `FINAL_PRESENTATION.pptx`, mirroring the outline and embedding saved notebook figures.
+- The team still needs to rehearse, confirm the deck renders as expected on the presentation machine, and submit the materials.
 
 ## Phases
 
@@ -49,9 +49,9 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 4. Exclude identifiers, artist and track text, and popularity-derived information from the audio-only model.
 5. Explain why MAE, RMSE, and R-squared are appropriate. Use percentage within a point tolerance only as an additional intuitive measure, not as classification accuracy.
 
-**Progress:** Complete for the notebook and the `FINAL_PRESENTATION.md` working slide outline. Both state the research question, regression target, audio-only feature policy, limitations, and metric interpretation. The finished slide deck and final results remain part of Phase 10.
+**Progress:** Complete. The notebook and `FINAL_PRESENTATION.md` state the research question, regression target, audio-only feature policy, limitations, and metric interpretation; the generated PowerPoint carries the same framing.
 
-**Completion evidence:** Complete for the current notebook and presentation outline; use the same framing in the finished slide deck.
+**Completion evidence:** Complete for the notebook, Markdown outline, and generated presentation.
 
 ### Phase 3: Exploratory Data Analysis (18 points)
 
@@ -167,13 +167,12 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 4. Assign speaking sections to all group members and rehearse timing and transitions.
 5. Submit the notebook and presentation before the assigned presentation time, December 2, 2026 at 9:45 a.m.
 
-**Progress:** The approved Markdown outline is finalized with verified results, timing, and notebook figure/statistic references. Per the user's decision, speaker placeholders remain and no PowerPoint file was created. Assigning speakers, transferring visuals into the group's presentation platform, rehearsing, and submitting remain team actions; the full Phase 10 rubric is not yet complete.
+**Progress:** The Markdown outline is finalized with verified results, notebook figure/statistic references, and speaking roles for all five members. A basic 13-slide PowerPoint (12 timed slides plus a backup slide) mirrors the outline and embeds saved notebook figures via `scripts/build_presentation.py`. Rehearsal and submission remain team actions.
 
-**Completion evidence:** The Markdown outline provides a time-coded 12-slide script and source callouts for all visuals/results. Final completion additionally requires the team to assign all five presenters, rehearse, and submit the presentation and notebook.
+**Completion evidence:** The repository contains a time-coded 12-slide script, a model-results backup slide, and a generated PowerPoint with source references and speaker roles. The team still needs to rehearse and submit the materials before the scheduled presentation.
 
 ## Remaining Presentation Actions
 
-1. Assign speakers so all five group members present.
-2. Transfer the referenced notebook visuals into the group's chosen presentation platform.
-3. Rehearse the 18-minute talk, transitions, and 2-minute Q&A.
-4. Submit the notebook and presentation before the scheduled presentation.
+1. Rehearse the 18-minute talk, speaker transitions, and 2-minute Q&A.
+2. Verify the generated deck opens correctly on the presentation machine.
+3. Submit the notebook and PowerPoint before the scheduled presentation.

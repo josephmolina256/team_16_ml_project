@@ -4,9 +4,9 @@
 **Presentation:** 20 minutes, December 2, 2026 at 9:45 a.m. \
 **Group:** Joseph Molina, Dale Bittner, Adrian Pelaez, Vivian Rincon Dib, and Hector Borjas
 
-This is the finalized Markdown slide outline and speaking guide, not a PowerPoint file. Figure notes point to the executed notebook outputs. Speaker placeholders are intentionally left for the group to assign.
+This is the finalized Markdown slide outline. `scripts/build_presentation.py` builds the editable PowerPoint companion, mirroring the slide content here and embedding figures from the executed notebook outputs; keep both synchronized when editing.
 
-**Timing plan:** 18 minutes for the talk and 2 minutes for questions (20 minutes total). Assign speakers so all five group members present.
+**Timing plan:** 18 minutes for the talk and 2 minutes for questions (20 minutes total). All five group members have assigned speaking roles below.
 
 ## Slide 1: Title (0:30)
 
@@ -14,7 +14,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - Joseph Molina, Dale Bittner, Adrian Pelaez, Vivian Rincon Dib, and Hector Borjas
 - December 2, 2026 at 9:45 a.m.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Joseph Molina \
 **Visual:** Title and group names; no external image is required. \
 **Source:** None required
 
@@ -26,7 +26,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - Individual audio features have weak direct linear relationships with popularity. The largest absolute Pearson correlation in the initial analysis was about 0.095.
 - For the project's chosen question, predicting popularity, regression is the more relevant formulation. Do not compare its MAE/R-squared numerically with classification accuracy/F1; these metrics answer different questions.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Joseph Molina \
 **Visual:** Two-column task comparison with separate targets and metrics; do not put classification and regression scores on a shared scale. \
 **Statistics:** Classification results are preliminary. Popularity correlation is from the initial feature analysis. \
 **Sources:** `spotify_genre_classification_deprecated.ipynb`, comparison/results sections; `popularity_feature_analysis.ipynb`, Sections 2 and 5; `README.md`, regression rationale
@@ -38,7 +38,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - The audit found three missing values, all in metadata columns, and no exact duplicate rows.
 - There are 16,641 track IDs appearing more than once, affecting 40,900 rows. The model data collapses these to 89,741 unique tracks and averages popularity for the 720 IDs with conflicting scores.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Adrian Pelaez \
 **Visual:** Compact diagram: 114,000 source rows → 89,741 unique tracks → ten audio features and popularity target. \
 **Statistics:** Three missing values occur in excluded metadata columns; no exact duplicate rows. \
 **Source:** `spotify_model_training.ipynb`, Section 2, “Load and inspect the data matrix”
@@ -49,7 +49,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - About 14.1% of tracks have popularity 0; about 0.002% have popularity 100.
 - Median popularity across genres ranges from 0 to 66. Genre is descriptive context only, not a model input.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Dale Bittner \
 **Graphic:** Popularity histogram and top/bottom genre-median bar chart from Section 4, “Exploratory Data Analysis.” \
 **Sources:** `spotify_model_training.ipynb`, Sections 2 and 4; `popularity_feature_analysis.ipynb`, Section 1
 
@@ -60,7 +60,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - The largest absolute Pearson correlation is instrumentalness at -0.0951. Duration and tempo have the highest mutual-information scores, about 0.446 and 0.444.
 - Duration, speechiness, and instrumentalness have long right tails; loudness is left-skewed.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Dale Bittner \
 **Graphic:** Ten-feature distribution grid and Pearson/Spearman plus mutual-information comparison from Section 4, “Audio feature relationships with popularity.” \
 **Statistics:** Interpret correlation magnitude, not p-values. Mutual-information scores are rankings for this analysis, not a directly comparable effect-size scale. \
 **Sources:** `spotify_model_training.ipynb`, Section 4; `popularity_feature_analysis.ipynb`, Sections 2, 3, and 5
@@ -75,7 +75,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - The duration diagnostic flagged 5,344 tracks above the 392,666 ms IQR bound; the maximum was 5,237,295 ms. No duration records were removed.
 - A fresh-kernel run in the documented Python 3.11 `spotify-ml` environment completed all 15 code cells and rendered eight figures.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Adrian Pelaez \
 **Graphic:** Draw the unique-track → holdout/development workflow from Section 6; use the duration diagnostic in Section 4 as the optional secondary visual. \
 **Statistics:** Five folds, stratified by popularity deciles, shuffled with seed 42; eight figures rendered on the clean run. \
 **Sources:** `spotify_model_training.ipynb`, Sections 5 through 7 and 10-11; Phase 5 preparation findings
@@ -87,7 +87,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - MAE is the primary metric and is read as typical error in popularity points. RMSE gives larger misses more weight. R-squared summarizes variance explained.
 - Within-5/10/15-point rates are supplemental tolerance rates, not classification accuracy.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Hector Borjas \
 **Graphic:** Compact model-family table from the registry in Section 7; use final finalist metrics from Section 11 rather than preliminary Section 9 results. \
 **Source:** `spotify_model_training.ipynb`, Sections 3, 5, 7, 8, and 10
 
@@ -99,7 +99,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - The selected configurations have mean CV MAE of 15.347 (Random Forest), 15.577 (SVR), and 15.651 (KNN). Random Forest's fold-training R-squared was 0.8255, far above its out-of-fold R-squared 0.1228.
 - Holdout results are reported as a final evaluation, not used to retune or change the CV-based selections.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Vivian Rincon Dib \
 **Graphic:** Final holdout comparison chart and results table in Section 11; pair with the CV ranking in Section 10. \
 **Statistics:** Holdout contains 17,949 unique tracks; each selected configuration was evaluated once after CV selection. \
 **Source:** `spotify_model_training.ipynb`, Sections 8 through 11. `README.md` contains earlier raw-row exploratory figures; do not present those as results from this unique-track split.
@@ -112,7 +112,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - Hypothesis: tuning and log duration would meaningfully improve the finalists. The search retained the Phase 6 hyperparameters; log-duration CV MAE changes were small (SVR 15.621 to 15.577, KNN 15.652 to 15.651; Random Forest raw duration was 15.347 vs. 15.348 log). Decision: keep the CV-selected variants, but do not claim a meaningful feature-engineering gain.
 - On the one-time holdout, tuned finalists' MAEs are 15.302 (Random Forest), 15.537 (SVR), and 15.354 (KNN), versus 17.235 for the mean baseline.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Hector Borjas \
 **Graphic:** Tuning comparison by feature set and selected-configuration table in Section 11; final holdout comparison is immediately below it. \
 **Statistics:** Selected configurations and metrics are from the saved Phase 7 notebook run. \
 **Sources:** `spotify_model_training.ipynb`, Sections 10-11; experiment log from Phase 8
@@ -125,7 +125,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - Popularity reflects exposure, promotion, playlists, artist recognition, and time-dependent listening as well as audio. These audio-only models do not observe those factors; the best holdout R-squared is 0.1303.
 - The holdout is one split from this dataset; averaging popularity for 720 conflicting repeated IDs combines different observed scores.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Vivian Rincon Dib \
 **Graphic:** Holdout MAE-by-popularity-quintile table in Section 11; residual-versus-prediction plots for the top three CV models in Section 10. \
 **Statistics:** Holdout error ranges are descriptive only; they were not used to select or tune models. \
 **Sources:** `spotify_model_training.ipynb`, Sections 10-11; experiment log
@@ -138,7 +138,7 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 - Regression is the better fit for this project's popularity-prediction question. The earlier 114-genre classification metrics are not directly comparable.
 - Conclusion: popularity is partly predictable from audio, but this model is not a measure of musical quality and does not establish causation.
 
-**Speaker:** [Group to assign] \
+**Speaker:** Joseph Molina \
 **Visual:** One-number callout: Random Forest holdout MAE 15.302 vs. mean baseline 17.235; add R-squared 0.1303 as the limitation. \
 **Statistics:** One-time holdout results from Phase 7; R-squared and error range support the stated limitations. \
 **Source:** `spotify_model_training.ipynb`, Sections 11-12
@@ -147,10 +147,29 @@ This is the finalized Markdown slide outline and speaking guide, not a PowerPoin
 
 - Questions and discussion
 - Backup visuals: feature associations in Section 4 and model/error tables in Sections 10-11.
+- Use Backup Slide A for all-model settings, cross-validation MAE, and model-specific takeaways.
 
-**Speaker:** [Moderator to assign] \
+**Speaker:** Joseph Molina (moderator) \
+
+## Backup Slide A: Full Model Comparison (not timed)
+
+All nine Phase 6 models used the same ten raw-duration features and five-fold stratified CV (seed 42). MAE is in popularity points. The full metric table and pipeline definitions are in `spotify_model_training.ipynb`, Sections 7 and 10.
+
+| Model | Main settings | Pooled OOF MAE | Takeaway |
+|---|---|---:|---|
+| Random Forest Regressor | 100 trees, `max_depth=None`, `min_samples_leaf=2` | 15.347 | Best CV MAE; train/CV gap indicates overfitting. |
+| RBF SVR | `C=10`, `epsilon=2`, `gamma="scale"` | 15.621 | One of the three CV finalists. |
+| KNN Regressor | `n_neighbors=15`, `weights="distance"` | 15.652 | One of the three CV finalists; very high training fit did not generalize. |
+| Small MLP (tanh) | Hidden layers `(64, 32)`, `alpha=0.0001` | 15.936 | Slightly better than the mean baseline. |
+| Small MLP (ReLU) | Hidden layers `(64, 32)`, `alpha=0.0001` | 15.957 | Similar to tanh; below the three finalists. |
+| Polynomial Ridge | Degree 2, `alpha=10` | 16.163 | Better than baseline, but not a finalist. |
+| Ridge | `alpha=1` | 16.722 | Modest improvement over baseline. |
+| Mean Baseline | Predicts training-target mean | 17.241 | Reference point for all models. |
+| Decision Tree Regressor | Default depth/leaf settings, seed 42 | 20.884 | Worse than baseline; negative CV R-squared. |
+
 ## Update Log
 
 - Phases 1-9 supplied the data audit, EDA, preparation protocol, cross-validation, tuning, one-time holdout results, interpretation, and clean-run evidence now referenced by the slides.
-- Phase 10 finalizes this Markdown outline with timed slides and notebook source callouts. Speaker placeholders are intentionally left for the group; this approved deliverable is not a PowerPoint file.
-- Remaining team actions: assign speakers across all five members, transfer the referenced visuals to the presentation platform, rehearse transitions, and submit the materials before the scheduled presentation.
+- Phase 10 assigns all five speakers, finalizes the 18-minute talk plus 2-minute Q&A outline, and adds a full-model backup comparison.
+- `FINAL_PRESENTATION.pptx` is generated from this outline and the saved notebook figures by `scripts/build_presentation.py`.
+- Remaining team actions: rehearse transitions and submit the materials before the scheduled presentation.
