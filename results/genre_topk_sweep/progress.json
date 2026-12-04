@@ -1,0 +1,8 @@
+{
+  "status": "paused",
+  "current_k": 112,
+  "current_phase": "grouped_cv",
+  "completed_cv_tasks": 25,
+  "total_cv_tasks": 28,
+  "current_task": "LinearSVC | combined_char"
+}

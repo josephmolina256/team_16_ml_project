@@ -4,7 +4,7 @@
 **Presentation:** 20 minutes, December 2, 2026 at 9:45 a.m. \
 **Group:** Joseph Molina, Dale Bittner, Adrian Pelaez, Vivian Rincon Dib, and Hector Borjas
 
-This is the finalized Markdown slide outline. `scripts/build_presentation.py` builds the editable PowerPoint companion, mirrors the slide content here, embeds figures from the executed notebook outputs, and copies each slide's full Markdown section into its speaker notes.
+This is the finalized Markdown slide outline and the source of all visible PowerPoint slide text and tables. `scripts/build_presentation.py` parses these slide sections and embeds any notebook figure named by a `Figure cell` field. `PRESENTATION_SPEAKER_NOTES.md` supplies the longer speaker notes.
 
 **Timing plan:** 18 minutes for the talk and 2 minutes for questions (20 minutes total). All five group members have assigned speaking roles below.
 
@@ -51,6 +51,7 @@ This is the finalized Markdown slide outline. `scripts/build_presentation.py` bu
 
 **Speaker:** Dale Bittner \
 **Graphic:** Popularity histogram and top/bottom genre-median bar chart from Section 4, “Exploratory Data Analysis.” \
+**Figure cell:** `0ef04eba` \
 **Sources:** `spotify_model_training.ipynb`, Sections 2 and 4; `popularity_feature_analysis.ipynb`, Section 1
 
 ## Slide 5: Audio Feature Relationships (2:00)
@@ -62,6 +63,7 @@ This is the finalized Markdown slide outline. `scripts/build_presentation.py` bu
 
 **Speaker:** Dale Bittner \
 **Graphic:** Ten-feature distribution grid and Pearson/Spearman plus mutual-information comparison from Section 4, “Audio feature relationships with popularity.” \
+**Figure cell:** `a1b2c3d9` \
 **Statistics:** Interpret correlation magnitude, not p-values. Mutual-information scores are rankings for this analysis, not a directly comparable effect-size scale. \
 **Sources:** `spotify_model_training.ipynb`, Section 4; `popularity_feature_analysis.ipynb`, Sections 2, 3, and 5
 
@@ -93,28 +95,35 @@ This is the finalized Markdown slide outline. `scripts/build_presentation.py` bu
 
 ## Slide 8: Model Results (3:00)
 
-- The three Phase 6 finalists were tuned using five-fold CV, then each selected configuration and the mean baseline were scored once on the locked holdout.
-- The selected Random Forest (raw duration) leads on holdout: MAE 15.302, RMSE 19.202, R-squared 0.1303. The baseline has MAE 17.235, RMSE 20.591, and R-squared approximately 0.
-- RBF SVR (log duration) has holdout MAE 15.537; KNN (log duration) has 15.354. All three finalists outperform the baseline on overall holdout MAE.
-- The selected configurations have mean CV MAE of 15.347 (Random Forest), 15.577 (SVR), and 15.651 (KNN). Random Forest's fold-training R-squared was 0.8255, far above its out-of-fold R-squared 0.1228.
-- Holdout results are reported as a final evaluation, not used to retune or change the CV-based selections.
+| Model | Development CV MAE | Holdout MAE | Holdout RMSE | Holdout R-squared |
+| --- | ---: | ---: | ---: | ---: |
+| Random Forest | 15.347 | 15.302 | 19.202 | 0.1303 |
+| RBF SVR | 15.577 | 15.537 | 19.741 | 0.0809 |
+| KNN | 15.651 | 15.354 | 19.636 | 0.0906 |
+| Mean baseline | 17.241 | 17.235 | 20.591 | approximately 0 |
+
+- The holdout contains 17,949 tracks; candidates and settings were chosen using development folds.
+- Random Forest reduces holdout MAE by 1.933 points (about 11.2%) versus the mean baseline, but R-squared indicates modest signal.
+- All three finalists beat the baseline on overall holdout MAE; range-level errors still vary substantially.
 
 **Speaker:** Vivian Rincon Dib \
 **Graphic:** Final holdout comparison chart and results table in Section 11; pair with the CV ranking in Section 10. \
+**Figure cell:** `d7a8b9c3` \
 **Statistics:** Holdout contains 17,949 unique tracks; each selected configuration was evaluated once after CV selection. \
 **Source:** `spotify_model_training.ipynb`, Sections 8 through 11. `README.md` contains earlier raw-row exploratory figures; do not present those as results from this unique-track split.
 
 ## Slide 9: Optimization and Iteration (2:00)
 
 - Hypothesis: audio features can outperform a constant mean prediction. Five-fold CV found Random Forest MAE 15.347 versus 17.241 for the mean baseline, so it advanced with SVR and KNN.
-- Each finalist was compared under two parameter settings and both raw/log-duration feature sets; mean five-fold development MAE determined selection.
-- Selected settings: Random Forest `max_depth=None`, `min_samples_leaf=2` (raw duration); SVR `C=10`, `gamma="scale"` (log duration); KNN `n_neighbors=15`, `weights="distance"` (log duration).
-- Hypothesis: tuning and log duration would meaningfully improve the finalists. The search retained the Phase 6 hyperparameters; log-duration CV MAE changes were small (SVR 15.621 to 15.577, KNN 15.652 to 15.651; Random Forest raw duration was 15.347 vs. 15.348 log). Decision: keep the CV-selected variants, but do not claim a meaningful feature-engineering gain.
-- On the one-time holdout, tuned finalists' MAEs are 15.302 (Random Forest), 15.537 (SVR), and 15.354 (KNN), versus 17.235 for the mean baseline.
+- Each finalist was compared on raw/log-duration features using development CV. Random Forest also compared feature counts of 5, 8, and 10 using mutual-information selection fitted within each training fold.
+- Selected settings: Random Forest `max_depth=None`, `min_samples_leaf=2`, all ten features (`k=10`), raw duration; SVR `C=10`, `gamma="scale"` (log duration); KNN `n_neighbors=15`, `weights="distance"` (log duration).
+- Hypothesis: tuning, log duration, or a smaller Random Forest feature set would meaningfully improve the finalists. The search retained the Phase 6 tree parameters and selected all ten features; raw-duration CV MAE was 16.087 (k=5), 15.531 (k=8), and 15.347 (k=10). Log-duration changes were small (SVR 15.621 to 15.577, KNN 15.652 to 15.651; Random Forest raw duration was 15.347 vs. 15.348 log). Decision: keep the CV-selected variants, but do not claim a meaningful feature-engineering gain.
+- On the final holdout evaluation, tuned finalists' MAEs are 15.302 (Random Forest), 15.537 (SVR), and 15.354 (KNN), versus 17.235 for the mean baseline.
 
 **Speaker:** Hector Borjas \
 **Graphic:** Tuning comparison by feature set and selected-configuration table in Section 11; final holdout comparison is immediately below it. \
-**Statistics:** Selected configurations and metrics are from the saved Phase 7 notebook run. \
+**Figure cell:** `c3d4e5f7` \
+**Statistics:** The random forest feature selector is trained only on each CV training fold; selected feature names are reported after refitting on all development rows. \
 **Sources:** `spotify_model_training.ipynb`, Sections 10-11; experiment log from Phase 8
 
 ## Slide 10: Error Analysis and Limitations (2:00)
@@ -123,10 +132,11 @@ This is the finalized Markdown slide outline. `scripts/build_presentation.py` bu
 - The finalists reduce error versus the mean baseline in the low and high quintiles; the mean baseline remains better in the 26-40 range (MAE 3.657 versus 5.308 for Random Forest).
 - Training fit overstates generalization: Random Forest mean fold training R-squared 0.8255 vs. OOF 0.1228; KNN 0.9906 vs. 0.0641. The Decision Tree's OOF R-squared was -0.7285.
 - Popularity reflects exposure, promotion, playlists, artist recognition, and time-dependent listening as well as audio. These audio-only models do not observe those factors; the best holdout R-squared is 0.1303.
-- The holdout is one split from this dataset; averaging popularity for 720 conflicting repeated IDs combines different observed scores.
+- The holdout is one split from this dataset and has been reported in earlier project iterations; it is not an untouched external benchmark. Averaging popularity for 720 conflicting repeated IDs also combines different observed scores.
 
 **Speaker:** Vivian Rincon Dib \
 **Graphic:** Holdout MAE-by-popularity-quintile table in Section 11; residual-versus-prediction plots for the top three CV models in Section 10. \
+**Figure cell:** `c3d4e5f9` \
 **Statistics:** Holdout error ranges are descriptive only; they were not used to select or tune models. \
 **Sources:** `spotify_model_training.ipynb`, Sections 10-11; experiment log
 
@@ -140,7 +150,7 @@ This is the finalized Markdown slide outline. `scripts/build_presentation.py` bu
 
 **Speaker:** Joseph Molina \
 **Visual:** One-number callout: Random Forest holdout MAE 15.302 vs. mean baseline 17.235; add R-squared 0.1303 as the limitation. \
-**Statistics:** One-time holdout results from Phase 7; R-squared and error range support the stated limitations. \
+**Statistics:** Phase 7 holdout metrics for the selected configurations; R-squared and error range support the stated limitations. \
 **Source:** `spotify_model_training.ipynb`, Sections 11-12
 
 ## Slide 12: Questions (2:00)
@@ -154,6 +164,9 @@ This is the finalized Markdown slide outline. `scripts/build_presentation.py` bu
 ## Backup Slide A: Full Model Comparison (not timed)
 
 All nine Phase 6 models used the same ten raw-duration features and five-fold stratified CV (seed 42). MAE is in popularity points. The full metric table and pipeline definitions are in `spotify_model_training.ipynb`, Sections 7 and 10.
+
+**Speaker:** Q&A reference \
+**Source:** `spotify_model_training.ipynb`, Sections 7 and 10
 
 | Model | Main settings | Pooled OOF MAE | Takeaway |
 |---|---|---:|---|
@@ -169,7 +182,8 @@ All nine Phase 6 models used the same ten raw-duration features and five-fold st
 
 ## Update Log
 
-- Phases 1-9 supplied the data audit, EDA, preparation protocol, cross-validation, tuning, one-time holdout results, interpretation, and clean-run evidence now referenced by the slides.
+- Phase 7 now compares fold-local mutual-information selection at k=5, 8, and 10; cross-validation retained all ten features.
+- Phases 1-9 supplied the data audit, EDA, preparation protocol, cross-validation, tuning, holdout results, interpretation, and clean-run evidence now referenced by the slides.
 - Phase 10 assigns all five speakers, finalizes the 18-minute talk plus 2-minute Q&A outline, and adds a full-model backup comparison.
-- `FINAL_PRESENTATION.pptx` is generated from this outline and the saved notebook figures by `scripts/build_presentation.py`.
-- Remaining team actions: rehearse transitions and submit the materials before the scheduled presentation.
+- `PRESENTATION_SPEAKER_NOTES.md` is the running slide-by-slide speaker and study guide. The PowerPoint builder parses visible slide text and tables from this Markdown outline and adds the guide's slide notes.
+- Remaining team actions: confirm submission/presentation status and verify the deck on the presentation machine before reusing it.

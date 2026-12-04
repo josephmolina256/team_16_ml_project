@@ -1,0 +1,17 @@
+k,Unnamed: 0,task,evidence_type,accuracy,balanced_accuracy,precision_macro,recall_macro,f1_macro,f1_weighted,roc_auc_ovr_macro
+5,3,Logistic Regression | combined_plus_popularity,Popularity-assisted diagnostic,0.906,0.901,0.901,0.901,0.901,0.906,0.987
+5,0,LinearSVC | combined_char,Primary audio/text comparison,0.935,0.929,0.932,0.929,0.93,0.934,
+5,1,LinearSVC | combined,Primary audio/text comparison,0.909,0.903,0.903,0.903,0.902,0.909,
+5,2,LinearSVC | text_all_char,Primary audio/text comparison,0.909,0.902,0.901,0.902,0.901,0.909,
+10,3,Logistic Regression | combined_plus_popularity,Popularity-assisted diagnostic,0.877,0.871,0.871,0.871,0.87,0.877,0.988
+10,0,LinearSVC | combined_char,Primary audio/text comparison,0.908,0.899,0.901,0.899,0.899,0.907,
+10,1,LinearSVC | text_all_char,Primary audio/text comparison,0.897,0.888,0.892,0.888,0.889,0.897,
+10,2,LinearSVC | combined,Primary audio/text comparison,0.884,0.876,0.875,0.876,0.875,0.883,
+25,3,Logistic Regression | combined_plus_popularity,Popularity-assisted diagnostic,0.851,0.849,0.852,0.849,0.849,0.851,0.991
+25,0,LinearSVC | combined_char,Primary audio/text comparison,0.89,0.888,0.892,0.888,0.889,0.89,
+25,1,LinearSVC | combined,Primary audio/text comparison,0.877,0.874,0.877,0.874,0.874,0.877,
+25,2,LinearSVC | text_all_char,Primary audio/text comparison,0.873,0.87,0.876,0.87,0.872,0.873,
+50,3,Logistic Regression | combined_plus_popularity,Popularity-assisted diagnostic,0.789,0.77,0.779,0.77,0.772,0.789,0.982
+50,0,LinearSVC | combined_char,Primary audio/text comparison,0.832,0.806,0.83,0.806,0.814,0.83,
+50,2,LinearSVC | text_all_char,Primary audio/text comparison,0.815,0.79,0.813,0.79,0.798,0.813,
+50,1,LinearSVC | combined,Primary audio/text comparison,0.815,0.784,0.832,0.784,0.798,0.812,

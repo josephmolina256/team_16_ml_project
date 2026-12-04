@@ -1,0 +1,5 @@
+k,selected_classes,clean_model_pool,train_tracks,test_tracks,majority_baseline
+5,"['pop-film', 'k-pop', 'sad', 'chill', 'grunge']","3,397","2,717",680,23.519%
+10,"['pop-film', 'k-pop', 'sad', 'chill', 'grunge', 'indian', 'emo', 'anime', 'sertanejo', 'pop']","6,594","5,275","1,319",12.133%
+25,"['pop-film', 'k-pop', 'sad', 'chill', 'grunge', 'indian', 'emo', 'anime', 'sertanejo', 'pop', 'progressive-house', 'mandopop', 'piano', 'ambient', 'deep-house', 'psych-rock', 'brazil', 'pagode', 'metalcore', 'electronic', 'dubstep', 'metal', 'forro', 'world-music', 'british']","16,929","13,543","3,386",4.726%
+50,"['pop-film', 'k-pop', 'sad', 'chill', 'grunge', 'indian', 'emo', 'anime', 'sertanejo', 'pop', 'progressive-house', 'mandopop', 'piano', 'ambient', 'deep-house', 'psych-rock', 'brazil', 'pagode', 'metalcore', 'electronic', 'dubstep', 'metal', 'forro', 'world-music', 'british', 'gospel', 'hard-rock', 'acoustic', 'mpb', 'garage', 'french', 'turkish', 'j-rock', 'j-pop', 'dub', 'spanish', 'punk', 'punk-rock', 'samba', 'indie-pop', 'hip-hop', 'groove', 'folk', 'swedish', 'techno', 'trance', 'synth-pop', 'indie', 'r-n-b', 'dancehall']","26,625","21,300","5,325",3.005%

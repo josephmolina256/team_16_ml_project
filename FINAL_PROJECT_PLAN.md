@@ -9,11 +9,11 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 ## Current Assessment
 
 - The README provides a teammate handoff, the regression methodology and results, development setup, and individual study/speaking assignments.
-- The primary regression notebook has been run from a fresh kernel through Phase 9; all 15 code cells completed and eight figures rendered.
+- The primary regression notebook has been run from a fresh kernel through Phase 9; its saved run has 15 code cells and eight figures.
 - The notebook contains the project EDA and modeling evidence; `popularity_feature_analysis.ipynb` remains available as supporting detail.
 - The model lineup has been confirmed with the instructor, and all five members have speaking roles in `FINAL_PRESENTATION.md`.
-- `FINAL_PRESENTATION.md` is the finalized text outline. `scripts/build_presentation.py` generates the editable 13-slide `FINAL_PRESENTATION.pptx`, mirrors the outline, copies each slide's Markdown section into speaker notes, and embeds saved notebook figures.
-- The team still needs to rehearse, confirm the deck renders as expected on the presentation machine, and submit the materials.
+- `FINAL_PRESENTATION.md` is the source of all visible slide text and tables; `PRESENTATION_SPEAKER_NOTES.md` is the running speaker and study guide. `scripts/build_presentation.py` parses the outline, embeds marked notebook figures, and loads the guide into speaker notes.
+- The recorded presentation date has passed; submission and presentation status should be confirmed by the team before the deck is reused.
 
 ## Phases
 
@@ -23,10 +23,10 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 
 1. Confirm popularity regression as the primary task and keep the original classification metrics as supporting context.
 2. Confirm with the instructor which models taught in class must be included. **Confirmed:** the current lineup covers the course requirements, including Random Forest for ensemble learning and MLP variants for deep learning. The registry compares ReLU and tanh activations with the same hidden-layer sizes.
-3. Assign a specific owner to every model and project task. The README now assigns each current model, evaluation, feature work, repository coordination, and presentation/report responsibilities.
+3. Assign a specific owner to every model and project task. Speaking and study responsibilities are assigned in the README and speaker guide; individual model implementation ownership is not claimed.
 4. Confirm the presentation slot and work backward from the requirement to submit materials before the presentation. The slot is December 2, 2026 at 9:45 a.m.
 
-**Completion evidence:** Complete. The README lists the confirmed model lineup, assigns owners to models and project tasks, and records the presentation slot.
+**Completion evidence:** Complete for confirmed model scope, team speaking assignments, and recorded presentation schedule.
 
 ### Phase 1: Data Matrix (3 points)
 
@@ -93,11 +93,11 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 4. Exclude IDs and text metadata from the audio-only feature matrix.
 5. Keep scaling inside each model pipeline so it is fit only on training data.
 6. Preserve the ten-feature baseline and prepare the approved log-duration alternative. Do not add discrete fields such as key, mode, or explicitness to the baseline; test any later expansion as a separate feature set.
-7. Perform feature selection only within training data, using a documented method such as permutation importance or a feature-set ablation.
+7. Test a training-fold feature-selection method inside cross-validation; do not rank features using the locked holdout.
 
-**Progress:** Complete. The notebook applies the approved per-track aggregation, reserves the stratified holdout before sampling the 10,000-row development set, retains duration extremes, and prepares the alternate log-duration features. All 114,000 rows have no missing values in the required model columns; aggregation produces 89,741 unique tracks, averaging popularity for 720 conflicting IDs. Current development validation is separate from the locked holdout.
+**Progress:** Complete. The notebook applies per-track aggregation, reserves the stratified holdout before sampling the 10,000-row development set, retains duration extremes, and prepares the alternate log-duration features. Required model columns have no missing values; aggregation produces 89,741 unique tracks and averages popularity for 720 conflicting IDs. Random Forest feature selection is fit inside each CV training fold.
 
-**Completion evidence:** A table or notebook section lists each cleaning, exclusion, encoding, scaling, and feature-engineering decision and its reason. The holdout is not passed to the model runner.
+**Completion evidence:** The notebook documents cleaning, exclusions, scaling, feature variants, and feature-selection decisions. The holdout is not passed to CV or tuning.
 
 ### Phase 6: Model Building and Evaluation (20 points)
 
@@ -113,19 +113,19 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 
 **Completion evidence:** Complete. The notebook contains the cross-validation comparison, out-of-fold diagnostics, and a short interpretation. Five-fold stratified CV on the full 10,000-track development sample ranks Random Forest first (pooled OOF MAE 15.347, RMSE 19.275, R-squared 0.1228), followed by RBF SVR (MAE 15.621) and KNN (MAE 15.652). The mean-baseline MAE is 17.241. The final holdout remained unused during Phase 6 and was evaluated once in Phase 7.
 
-**Progress:** Complete. The notebook ran cleanly with all 13 code cells executed. It reports pooled out-of-fold MAE, RMSE, R-squared, tolerance rates, mean fold training R-squared, model ranking, residual plots, and MAE by popularity quintile. The selected candidates and verified findings are recorded in `FINAL_PRESENTATION.md`. The holdout was not accessed until Phase 7.
+**Progress:** Complete. The notebook reports pooled out-of-fold MAE, RMSE, R-squared, tolerance rates, mean fold training R-squared, model ranking, residual plots, and MAE by popularity quintile. The selected candidates and verified findings are recorded in `FINAL_PRESENTATION.md`. The holdout was not accessed until Phase 7.
 
 ### Phase 7: Model Optimization (10 points)
 
-**Goal:** Show whether careful feature or parameter choices improve results.
+**Goal:** Show whether feature selection, feature representation, or parameter choices improve results.
 
 1. Tune only the three Phase 6 finalists (Random Forest, RBF SVR, KNN) with the same five stratified folds on the 10,000-track development sample.
-2. Use a compact two-setting grid per model and feature set: Random Forest `(max_depth=None, min_samples_leaf=2)` versus `(20, 5)`; SVR `(C=10, gamma="scale")` versus `(30, 0.02)`; KNN `(n_neighbors=15, weights="distance")` versus `(30, "uniform")`. Other parameters remain at their Phase 6 values. This is 60 total fits across both feature sets and five folds.
+2. Use a compact grid per model and feature set: Random Forest `(max_depth=None, min_samples_leaf=2)` versus `(20, 5)`, each with SelectKBest mutual-information `k` of 5, 8, or 10; SVR `(C=10, gamma="scale")` versus `(30, 0.02)`; KNN `(n_neighbors=15, weights="distance")` versus `(30, "uniform")`. Other parameters remain at their Phase 6 values. This is 100 cross-validation fits across both feature sets and five folds, plus six refits of the selected searches.
 3. Compare raw duration with the prepared `log1p(duration_ms)` feature set. Select the best configuration per model using mean five-fold MAE, with preprocessing fit inside each fold.
 4. After settings are fixed, refit each selected finalist on the same 10,000 development examples and evaluate it once on the locked holdout, alongside the mean baseline. Do not use holdout results to retune or select settings.
 5. Report CV and holdout MAE, RMSE, R-squared, tolerance rates, and holdout error by popularity range. State whether tuning or the duration transformation meaningfully improves on the baseline.
 
-**Completion evidence:** Complete. The notebook compares two settings per finalist on raw and log-duration features using five-fold development CV, then evaluates the selected configuration for each finalist and the mean baseline once on the holdout. Random Forest is selected with raw duration and its existing settings (`max_depth=None`, `min_samples_leaf=2`); its CV MAE is 15.347 and holdout MAE/RMSE/R-squared are 15.302/19.202/0.1303. The mean-baseline holdout MAE is 17.235. The log-duration alternative changes CV MAE only slightly (SVR 15.621 to 15.577; KNN 15.652 to 15.651), so it offers no meaningful improvement.
+**Completion evidence:** The notebook compares the documented parameter and feature-selection candidates on the same development folds, then evaluates each selected finalist and the mean baseline on the holdout. The Random Forest selector and selected feature count are fit without access to validation-fold or holdout targets. CV selected k=10 (all ten features); raw-duration CV MAE was 16.087 at k=5, 15.531 at k=8, and 15.347 at k=10. The selected Random Forest has holdout MAE/RMSE/R-squared of 15.302/19.202/0.1303; the mean-baseline holdout MAE is 17.235.
 
 **Progress:** Complete. The notebook ran successfully with all 15 code cells executed. Grid-search results, selected settings, holdout metrics, and holdout MAE by popularity quintile are saved. The locked holdout was used only after settings were selected and was not used for retuning.
 
@@ -139,7 +139,7 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 4. Explain the limitations of popularity as a target and the limits of audio-only data.
 5. State whether the regression task is more useful for this project than the original 114-genre classification task, using evidence rather than claiming that a lower numerical error is directly comparable to classification accuracy.
 
-**Progress:** Complete. The training notebook now has an experiment log linking hypotheses, comparisons, results, and decisions across Phases 6-7. It interprets model performance against the mean baseline, documents training-to-CV generalization gaps and holdout errors by popularity range, states dataset/audio-only limitations, and explains why regression fits the project's chosen question without comparing unlike classification and regression metrics. Presentation Slides 9-11 now reflect those findings.
+**Progress:** Complete. The training notebook now has an experiment log linking hypotheses, comparisons, results, and decisions across Phases 6-7. It interprets model performance against the mean baseline, documents training-to-CV generalization gaps and holdout errors by popularity range, states dataset/audio-only limitations, and explains why regression fits the project's chosen question without comparing unlike classification and regression metrics. The holdout was not used for current CV-based selection, but it was also reported in earlier project iterations and should not be described as a completely untouched independent benchmark.
 
 **Completion evidence:** The notebook and presentation outline conclude that the CV-selected Random Forest lowers holdout MAE by about 11.2% versus the mean baseline, while its R-squared of 0.1303 and high errors at popularity extremes limit the claim to modest predictive signal. They distinguish evidence from causation and note the single-source holdout and repeated-track aggregation limitations.
 
@@ -153,7 +153,7 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 4. Use fixed random seeds and save fresh outputs only after the final run.
 5. If a slow model exceeds the available time, provide a documented switch or sample-size setting and clearly label which models were run.
 
-**Progress:** Complete. Verified the documented Python 3.11 Conda environment (`spotify-ml`; pandas 3.1.1, matplotlib 3.11.2, scikit-learn 1.9.1, nbclient 0.11.0); all `requirements.txt` dependencies are installed and `pip check` found no broken requirements. Corrected the notebook kernel metadata to match the README's `Python (spotify-ml)` kernel. A fresh-kernel run completed all 15 code cells with no errors or warning outputs and rendered eight figures. The default 10,000-track development sample and seed 42 were used; the holdout contains 17,949 tracks with no ID overlap.
+**Progress:** Complete. Verified the documented Python 3.11 Conda environment (`spotify-ml`; pandas 3.1.1, matplotlib 3.11.2, scikit-learn 1.9.1); the notebook kernel matches `Python (spotify-ml)`. A fresh-kernel run completed all 15 code cells with no cell errors and rendered eight figures. The default 10,000-track development sample and seed 42 were used; the holdout contains 17,949 tracks with no ID overlap.
 
 **Completion evidence:** The notebook is saved with current outputs from the clean run, a matching kernel specification, and no cell depending on hidden prior state. The repository-relative dataset path resolves and the reproducible sample/split configuration is explicit.
 
@@ -165,14 +165,14 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 2. Prepare a 20-minute presentation covering the problem, dataset, plan, EDA, preparation, models, experiments, results, limitations, and conclusion. This outline allocates 18 minutes to the talk and 2 minutes to Q&A.
 3. Use readable plots and explain MAE, RMSE, and R-squared in context. Show the mean baseline and the improvement from tuned models without comparing regression and classification metrics directly.
 4. Assign speaking sections to all group members and rehearse timing and transitions.
-5. Submit the notebook and presentation before the assigned presentation time, December 2, 2026 at 9:45 a.m.
+5. Confirm whether the notebook and presentation were submitted before the assigned presentation time, December 2, 2026 at 9:45 a.m.
 
-**Progress:** The Markdown outline is finalized with verified results, notebook figure/statistic references, and speaking roles for all five members. A basic 13-slide PowerPoint (12 timed slides plus a backup slide) mirrors the outline, copies each slide's Markdown section into speaker notes, and embeds saved notebook figures via `scripts/build_presentation.py`. Rehearsal and submission remain team actions.
+**Progress:** The Markdown outline is parsed as the source for visible slide titles, bullets, and the backup comparison table. The speaker guide supplies speaker notes, and marked figure cell IDs identify notebook visuals. The generated PowerPoint contains 12 timed slides plus a backup slide.
 
-**Completion evidence:** The repository contains a time-coded 12-slide script, a model-results backup slide, and a generated PowerPoint with source references, speaker roles, and the corresponding raw Markdown sections in speaker notes. The team still needs to rehearse and submit the materials before the scheduled presentation.
+**Completion evidence:** The repository contains a Markdown-first outline, model-results backup slide, speaker/study guide, and generated PowerPoint. Rebuild and compare the deck after any outline change; confirm actual submission/presentation status because the scheduled December 2, 2026 presentation date has passed.
 
 ## Remaining Presentation Actions
 
-1. Rehearse the 18-minute talk, speaker transitions, and 2-minute Q&A.
+1. Rebuild the deck from `FINAL_PRESENTATION.md` after the final notebook metrics are recorded.
 2. Verify the generated deck opens correctly on the presentation machine.
-3. Submit the notebook and PowerPoint before the scheduled presentation.
+3. Confirm whether the team submitted and presented the materials during the scheduled course window.

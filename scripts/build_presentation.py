@@ -1,6 +1,7 @@
 import base64
 import json
 import re
+from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 
@@ -14,7 +15,8 @@ from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_PATH = ROOT / "spotify_model_training.ipynb"
-MARKDOWN_PATH = ROOT / "FINAL_PRESENTATION.md"
+OUTLINE_PATH = ROOT / "FINAL_PRESENTATION.md"
+SPEAKER_NOTES_PATH = ROOT / "PRESENTATION_SPEAKER_NOTES.md"
 OUTPUT_PATH = ROOT / "FINAL_PRESENTATION.pptx"
 
 WIDTH = 13.333
@@ -22,15 +24,151 @@ HEIGHT = 7.5
 FONT = "Aptos"
 NAVY = RGBColor(25, 45, 70)
 TEAL = RGBColor(31, 137, 132)
-ORANGE = RGBColor(235, 143, 67)
 INK = RGBColor(42, 52, 65)
 MUTED = RGBColor(102, 113, 127)
 PAPER = RGBColor(248, 250, 252)
 WHITE = RGBColor(255, 255, 255)
-PALE_TEAL = RGBColor(226, 243, 241)
-PALE_ORANGE = RGBColor(252, 240, 227)
-PALE_BLUE = RGBColor(232, 239, 247)
-PALE_RED = RGBColor(249, 231, 228)
+
+
+@dataclass
+class Slide:
+    key: str
+    number: str
+    title: str
+    duration: str
+    speaker: str
+    bullets: list
+    source: str
+    figure_cell: str
+    intro: str
+    table_headers: list
+    table_rows: list
+
+
+def plain_text(text):
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    return text.replace("**", "").replace("__", "").replace("`", "").strip()
+
+
+def parse_markdown_table(lines):
+    rows = []
+    for line in lines:
+        if not line.strip().startswith("|"):
+            continue
+        values = [value.strip() for value in line.strip().strip("|").split("|")]
+        if values and all(re.fullmatch(r"[-: ]+", value) for value in values):
+            continue
+        rows.append([plain_text(value) for value in values])
+    return (rows[0], rows[1:]) if rows else ([], [])
+
+
+def parse_slide_outline(markdown):
+    all_headings = list(re.finditer(r"(?m)^## .+$", markdown))
+    headings = [
+        (index, match)
+        for index, match in enumerate(all_headings)
+        if re.match(r"## (Slide \d+: .+|Backup Slide [A-Z]: .+)$", match.group())
+    ]
+    slides = []
+
+    for heading_index, match in headings:
+        heading = match.group()[3:].strip()
+        end = (
+            all_headings[heading_index + 1].start()
+            if heading_index + 1 < len(all_headings) else len(markdown)
+        )
+        lines = markdown[match.end():end].splitlines()
+        is_backup = heading.startswith("Backup Slide ")
+        duration_match = re.search(r"\(([^()]*)\)\s*$", heading)
+        duration = duration_match.group(1) if duration_match else ""
+        heading_without_duration = (
+            heading[:duration_match.start()].strip() if duration_match else heading
+        )
+
+        if is_backup:
+            key = heading_without_duration.split(":", 1)[0].strip()
+            number = "A"
+            title = heading_without_duration.split(":", 1)[1].strip()
+        else:
+            prefix, title = heading_without_duration.split(":", 1)
+            number = prefix.split()[1]
+            key = f"Slide {number}"
+
+        speaker = ""
+        source = ""
+        figure_cell = ""
+        bullets = []
+        paragraphs = []
+        table_lines = []
+
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith("|"):
+                table_lines.append(stripped)
+                continue
+            metadata = re.match(
+                r"^\*\*(Speaker|Sources?|Graphic|Visual|Statistics|Figure cell):\*\*\s*(.*)$",
+                stripped,
+            )
+            if metadata:
+                label, value = metadata.groups()
+                value = value.rstrip("\\").strip()
+                if label == "Speaker":
+                    speaker = plain_text(value)
+                elif label in ("Source", "Sources"):
+                    candidate = plain_text(value)
+                    if candidate.casefold() not in ("none", "none required"):
+                        source = candidate
+                elif label == "Figure cell":
+                    figure_cell = value.strip("`")
+                continue
+            if stripped.startswith("- "):
+                bullets.append(plain_text(stripped[2:]))
+            elif stripped:
+                paragraphs.append(plain_text(stripped.rstrip("\\")))
+
+        table_headers, table_rows = parse_markdown_table(table_lines)
+        slides.append(Slide(
+            key=key,
+            number=number,
+            title=plain_text(title),
+            duration=plain_text(duration),
+            speaker=speaker,
+            bullets=bullets,
+            source=source,
+            figure_cell=figure_cell,
+            intro=" ".join(paragraphs),
+            table_headers=table_headers,
+            table_rows=table_rows,
+        ))
+
+    if not slides:
+        raise ValueError(f"No slide sections found in {OUTLINE_PATH}.")
+    timed_slides = [slide for slide in slides if slide.number != "A"]
+    expected_numbers = [str(number) for number in range(1, len(timed_slides) + 1)]
+    if [slide.number for slide in timed_slides] != expected_numbers:
+        raise ValueError("Slide numbers in FINAL_PRESENTATION.md must be sequential from 1.")
+    if any(not slide.speaker or not slide.duration for slide in slides):
+        raise ValueError("Every slide needs **Speaker:** metadata and a duration in its heading.")
+    if any(not slide.bullets and not slide.table_rows for slide in slides):
+        raise ValueError("Every slide needs visible Markdown bullets or a Markdown table.")
+    return slides
+
+
+def parse_speaker_notes(markdown):
+    all_headings = list(re.finditer(r"(?m)^## .+$", markdown))
+    notes_by_key = {}
+    for index, match in enumerate(all_headings):
+        heading = match.group()[3:]
+        if not re.match(r"(?:Slide \d+:|Backup Slide [A-Z]:)", heading):
+            continue
+        key_match = re.match(r"(Slide \d+|Backup Slide [A-Z]):", heading)
+        if not key_match:
+            continue
+        key = key_match.group(1)
+        end = all_headings[index + 1].start() if index + 1 < len(all_headings) else len(markdown)
+        notes_by_key[key] = markdown[match.start():end].strip()
+    return notes_by_key
 
 
 def load_notebook_figures():
@@ -38,21 +176,6 @@ def load_notebook_figures():
         raise FileNotFoundError(f"Executed notebook not found: {NOTEBOOK_PATH}")
     notebook = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
     return {cell.get("id"): cell for cell in notebook["cells"]}
-
-
-def load_slide_notes():
-    if not MARKDOWN_PATH.exists():
-        raise FileNotFoundError(f"Presentation outline not found: {MARKDOWN_PATH}")
-    markdown = MARKDOWN_PATH.read_text(encoding="utf-8")
-    headings = list(re.finditer(r"(?m)^## .+$", markdown))
-    notes = []
-    for index, heading in enumerate(headings):
-        title = heading.group()
-        if not (title.startswith("## Slide ") or title.startswith("## Backup Slide A:")):
-            continue
-        end = headings[index + 1].start() if index + 1 < len(headings) else len(markdown)
-        notes.append(markdown[heading.start():end].strip())
-    return notes
 
 
 def figure_bytes(cells, cell_id):
@@ -90,7 +213,7 @@ def add_text(slide, x, y, w, h, text, size=18, color=INK, bold=False,
     return shape
 
 
-def add_bullets(slide, x, y, w, h, items, size=17, color=INK, gap=9):
+def add_bullets(slide, x, y, w, h, items, size=17):
     shape = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     frame = shape.text_frame
     frame.clear()
@@ -105,78 +228,9 @@ def add_bullets(slide, x, y, w, h, items, size=17, color=INK, gap=9):
         paragraph.text = f"•  {item}"
         paragraph.font.name = FONT
         paragraph.font.size = Pt(size)
-        paragraph.font.color.rgb = color
-        paragraph.space_after = Pt(gap)
+        paragraph.font.color.rgb = INK
+        paragraph.space_after = Pt(10)
         paragraph.level = 0
-    return shape
-
-
-def add_card(slide, x, y, w, h, heading, body, fill=WHITE, accent=TEAL,
-             heading_size=17, body_size=14):
-    shape = slide.shapes.add_shape(
-        MSO_SHAPE.ROUNDED_RECTANGLE,
-        Inches(x), Inches(y), Inches(w), Inches(h),
-    )
-    shape.fill.solid()
-    shape.fill.fore_color.rgb = fill
-    shape.line.color.rgb = RGBColor(222, 228, 235)
-    frame = shape.text_frame
-    frame.clear()
-    frame.word_wrap = True
-    frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
-    frame.margin_left = Inches(0.18)
-    frame.margin_right = Inches(0.16)
-    frame.margin_top = Inches(0.12)
-    frame.margin_bottom = Inches(0.1)
-    title = frame.paragraphs[0]
-    title.text = heading
-    title.font.name = FONT
-    title.font.size = Pt(heading_size)
-    title.font.bold = True
-    title.font.color.rgb = accent
-    paragraph = frame.add_paragraph()
-    paragraph.text = body
-    paragraph.font.name = FONT
-    paragraph.font.size = Pt(body_size)
-    paragraph.font.color.rgb = INK
-    paragraph.space_before = Pt(5)
-    return shape
-
-
-def add_stat_card(slide, x, y, w, h, label, value, note, fill=PALE_BLUE):
-    shape = slide.shapes.add_shape(
-        MSO_SHAPE.ROUNDED_RECTANGLE,
-        Inches(x), Inches(y), Inches(w), Inches(h),
-    )
-    shape.fill.solid()
-    shape.fill.fore_color.rgb = fill
-    shape.line.fill.background()
-    frame = shape.text_frame
-    frame.clear()
-    frame.word_wrap = True
-    frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
-    frame.margin_left = Inches(0.17)
-    frame.margin_right = Inches(0.15)
-    frame.margin_top = Inches(0.11)
-    frame.margin_bottom = Inches(0.08)
-    p = frame.paragraphs[0]
-    p.text = label.upper()
-    p.font.name = FONT
-    p.font.size = Pt(10)
-    p.font.bold = True
-    p.font.color.rgb = MUTED
-    p = frame.add_paragraph()
-    p.text = value
-    p.font.name = FONT
-    p.font.size = Pt(27)
-    p.font.bold = True
-    p.font.color.rgb = NAVY
-    p.space_before = Pt(1)
-    p = frame.add_paragraph()
-    p.text = note
-    p.font.name = FONT
-    p.font.size = Pt(11)
-    p.font.color.rgb = INK
     return shape
 
 
@@ -194,13 +248,18 @@ def add_picture_fit(slide, image_data, x, y, max_w, max_h):
     )
 
 
-def add_table(slide, x, y, w, h, headers, rows, widths=None, font_size=12):
+def add_table(slide, x, y, w, h, headers, rows):
     table_shape = slide.shapes.add_table(
         len(rows) + 1, len(headers),
         Inches(x), Inches(y), Inches(w), Inches(h),
     )
     table = table_shape.table
-    if widths:
+    if len(headers) == 4:
+        widths = [2.25, 2.85, 1.65, w - 6.75]
+        for index, width in enumerate(widths):
+            table.columns[index].width = Inches(width)
+    elif len(headers) == 5:
+        widths = [1.7, 1.35, 1.35, 1.4, w - 5.8]
         for index, width in enumerate(widths):
             table.columns[index].width = Inches(width)
     for row_index, values in enumerate([headers] + rows):
@@ -220,43 +279,23 @@ def add_table(slide, x, y, w, h, headers, rows, widths=None, font_size=12):
             cell.text_frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
             for paragraph in cell.text_frame.paragraphs:
                 paragraph.font.name = FONT
-                paragraph.font.size = Pt(font_size if row_index else font_size - 0.5)
+                paragraph.font.size = Pt(10 if row_index else 10.5)
                 paragraph.font.bold = row_index == 0
                 paragraph.font.color.rgb = WHITE if row_index == 0 else INK
     return table_shape
 
 
-def new_slide(prs, title, number, speaker, duration, source=""):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    slide.background.fill.solid()
-    slide.background.fill.fore_color.rgb = PAPER
-    band = slide.shapes.add_shape(
-        MSO_SHAPE.RECTANGLE, 0, 0, Inches(WIDTH), Inches(0.12),
-    )
-    band.fill.solid()
-    band.fill.fore_color.rgb = TEAL
-    band.line.fill.background()
-    add_text(slide, 0.58, 0.33, 12.1, 0.55, title, size=28, color=NAVY, bold=True)
-    if source:
-        add_text(slide, 0.62, 6.84, 12.0, 0.18, f"Source: {source}", size=8, color=MUTED)
+def add_footer(slide, item):
+    if item.source:
+        add_text(slide, 0.62, 6.76, 12.0, 0.2, f"Source: {item.source}", size=7, color=MUTED)
     add_text(
-        slide, 0.62, 7.08, 12.0, 0.2,
-        f"Slide {number}  |  {speaker}  |  {duration}",
+        slide, 0.62, 7.05, 12.0, 0.2,
+        f"Slide {item.number}  |  {item.speaker}  |  {item.duration}",
         size=9, color=MUTED,
     )
-    return slide
 
 
-def build_deck():
-    cells = load_notebook_figures()
-    slide_notes = load_slide_notes()
-    prs = Presentation()
-    prs.slide_width = Inches(WIDTH)
-    prs.slide_height = Inches(HEIGHT)
-    prs.core_properties.title = "Predicting Spotify Track Popularity from Audio Features"
-    prs.core_properties.subject = "Machine learning project presentation"
-    prs.core_properties.author = "Group 16"
-
+def add_cover(prs, item):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     slide.background.fill.solid()
     slide.background.fill.fore_color.rgb = NAVY
@@ -266,190 +305,85 @@ def build_deck():
     accent.fill.solid()
     accent.fill.fore_color.rgb = TEAL
     accent.line.fill.background()
-    add_text(
-        slide, 1.25, 1.75, 10.9, 1.35,
-        "Predicting Spotify Track Popularity",
-        size=38, color=WHITE, bold=True,
-    )
-    add_text(
-        slide, 1.28, 3.2, 10.7, 0.72,
-        "Can ten audio descriptors predict a track's popularity score?",
-        size=23, color=RGBColor(211, 226, 236),
-    )
-    add_text(
-        slide, 1.3, 5.1, 10.5, 0.7,
-        "Joseph Molina  |  Dale Bittner  |  Adrian Pelaez  |  Vivian Rincon Dib  |  Hector Borjas",
-        size=15, color=WHITE,
-    )
-    add_text(
-        slide, 1.3, 6.12, 10.5, 0.35,
-        "December 2, 2026  •  9:45 a.m.",
-        size=14, color=RGBColor(211, 226, 236),
-    )
-    add_text(slide, 1.3, 7.08, 11.0, 0.2, "Slide 1  |  Joseph Molina  |  0:30", size=9, color=RGBColor(211, 226, 236))
+    bullets = item.bullets
+    add_text(slide, 1.25, 1.75, 10.9, 1.4, bullets[0], size=37, color=WHITE, bold=True)
+    if len(bullets) > 1:
+        add_text(slide, 1.28, 4.95, 10.7, 0.8, bullets[1], size=14, color=WHITE)
+    if len(bullets) > 2:
+        add_text(slide, 1.3, 6.05, 10.5, 0.45, bullets[2], size=14, color=RGBColor(211, 226, 236))
+    add_footer(slide, item)
+    return slide
 
-    slide = new_slide(prs, "Which question are we answering?", 2, "Joseph Molina", "1:30")
-    add_card(
-        slide, 0.7, 1.55, 5.8, 3.8, "Original question: genre classification",
-        "114 genre labels. Initial KNN result: 11.1% accuracy and 0.112 macro F1; uniform guessing is about 0.9%. Fine-grained classification was difficult.",
-        fill=PALE_BLUE, accent=NAVY, heading_size=20, body_size=18,
-    )
-    add_card(
-        slide, 6.83, 1.55, 5.8, 3.8, "Current question: popularity regression",
-        "Predict a Spotify popularity score from 0 to 100 using ten audio features. Regression is more directly aligned with the project's chosen question.",
-        fill=PALE_TEAL, accent=TEAL, heading_size=20, body_size=18,
-    )
-    add_text(
-        slide, 0.9, 5.75, 11.5, 0.55,
-        "These metrics measure different tasks and must not be compared numerically.",
-        size=18, color=NAVY, bold=True, align=PP_ALIGN.CENTER,
-    )
 
-    slide = new_slide(prs, "Dataset and model-ready matrix", 3, "Adrian Pelaez", "1:30", "Notebook Section 2")
-    add_stat_card(slide, 0.75, 1.5, 5.7, 1.75, "Source dataset", "114,000", "rows across 22 columns", PALE_BLUE)
-    add_stat_card(slide, 6.85, 1.5, 5.7, 1.75, "After track deduplication", "89,741", "unique track IDs", PALE_TEAL)
-    add_stat_card(slide, 0.75, 3.55, 5.7, 1.75, "Inputs", "10 audio features", "metadata and identifiers excluded", PALE_TEAL)
-    add_stat_card(slide, 6.85, 3.55, 5.7, 1.75, "Repeated IDs", "16,641", "40,900 source rows; 720 IDs have conflicting popularity", PALE_ORANGE)
-    add_text(slide, 0.9, 5.75, 11.5, 0.48, "No exact duplicate rows; missing values occur only in excluded metadata.", size=15, color=INK, align=PP_ALIGN.CENTER)
-
-    slide = new_slide(prs, "Popularity: broad range, limited audio signal", 4, "Dale Bittner", "1:30", "Notebook Sections 2 and 4")
-    add_picture_fit(slide, figure_bytes(cells, "0ef04eba"), 0.5, 1.35, 7.8, 4.9)
-    add_stat_card(slide, 8.55, 1.55, 3.9, 1.25, "Mean / median", "33.24 / 35", "popularity points", PALE_BLUE)
-    add_stat_card(slide, 8.55, 3.05, 3.9, 1.25, "Standard deviation", "22.31", "scores range from 0 to 100", PALE_TEAL)
-    add_bullets(
-        slide, 8.6, 4.65, 3.8, 1.2,
-        ["14.1% of source tracks score 0.", "Genre medians range from 0 to 66; genre is descriptive, not an input."],
-        size=13, gap=5,
+def add_content_slide(prs, item, cells):
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    slide.background.fill.solid()
+    slide.background.fill.fore_color.rgb = PAPER
+    band = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE, 0, 0, Inches(WIDTH), Inches(0.12),
     )
+    band.fill.solid()
+    band.fill.fore_color.rgb = TEAL
+    band.line.fill.background()
+    add_text(slide, 0.58, 0.33, 12.1, 0.65, item.title, size=27, color=NAVY, bold=True)
 
-    slide = new_slide(prs, "Audio-feature relationships are weak", 5, "Dale Bittner", "2:00", "Notebook Section 4")
-    add_picture_fit(slide, figure_bytes(cells, "a1b2c3d9"), 0.45, 1.4, 7.6, 4.95)
-    add_bullets(
-        slide, 8.25, 1.55, 4.45, 4.75,
-        [
-            "Largest absolute Pearson correlation: instrumentalness, r = -0.0951.",
-            "Duration and tempo rank highest by mutual information (about 0.446 and 0.444).",
-            "Correlation and mutual information describe association, not causation or guaranteed held-out performance.",
-        ],
-        size=17, gap=15,
-    )
+    if item.table_rows and item.figure_cell:
+        add_table(slide, 0.5, 1.4, 7.65, 3.7, item.table_headers, item.table_rows)
+        add_picture_fit(slide, figure_bytes(cells, item.figure_cell), 8.35, 1.4, 4.35, 3.7)
+        if item.bullets:
+            add_bullets(slide, 0.65, 5.25, 12.0, 1.3, item.bullets, size=12)
+    elif item.table_rows:
+        if item.intro:
+            add_text(slide, 0.72, 1.15, 11.9, 0.58, item.intro, size=13, color=INK)
+        add_table(slide, 0.45, 1.85, 12.4, 4.65, item.table_headers, item.table_rows)
+    elif item.figure_cell:
+        bullets_size = 16 if len(item.bullets) <= 4 else 13
+        add_bullets(slide, 0.65, 1.35, 6.15, 5.2, item.bullets, size=bullets_size)
+        add_picture_fit(slide, figure_bytes(cells, item.figure_cell), 6.95, 1.4, 5.75, 5.0)
+    else:
+        if item.bullets:
+            bullets_size = 18 if len(item.bullets) <= 3 else (
+                15 if len(item.bullets) <= 5 else 13
+            )
+            add_bullets(slide, 0.75, 1.35, 11.85, 5.25, item.bullets, size=bullets_size)
+        elif item.intro:
+            add_text(slide, 0.75, 1.45, 11.85, 4.9, item.intro, size=19, color=INK)
+    add_footer(slide, item)
+    return slide
 
-    slide = new_slide(prs, "Data preparation and evaluation design", 6, "Adrian Pelaez", "1:30", "Notebook Sections 5-7 and 10-11")
-    flow = [
-        ("Source", "114,000 rows"),
-        ("Deduplicate", "89,741 unique tracks"),
-        ("Reserve holdout", "17,949 tracks"),
-        ("Development", "10,000-track sample"),
-    ]
-    x_positions = [0.55, 3.75, 6.95, 10.15]
-    for index, (heading, body) in enumerate(flow):
-        add_card(slide, x_positions[index], 1.55, 2.6, 1.55, heading, body, fill=PALE_BLUE if index % 2 == 0 else PALE_TEAL, heading_size=15, body_size=14)
-        if index < len(flow) - 1:
-            add_text(slide, x_positions[index] + 2.62, 2.05, 0.48, 0.35, "→", size=22, color=TEAL, bold=True, align=PP_ALIGN.CENTER)
-    add_card(
-        slide, 0.8, 3.55, 11.7, 2.25, "Leakage-safe development protocol",
-        "Five-fold StratifiedKFold on popularity deciles (seed 42); preprocessing fits inside each fold. The earlier 8,000/2,000 split is preliminary. Models were selected using development data, then finalists and baseline were scored once on the locked holdout.",
-        fill=WHITE, accent=NAVY, heading_size=18, body_size=17,
-    )
-    add_text(slide, 1.0, 6.0, 11.2, 0.45, "Keep duration extremes; compare raw duration with log1p(duration_ms). No track IDs cross the holdout boundary.", size=14, color=INK, align=PP_ALIGN.CENTER)
 
-    slide = new_slide(prs, "Model families and evaluation metrics", 7, "Hector Borjas", "1:30", "Notebook Sections 3 and 7-10")
-    add_card(slide, 0.65, 1.5, 3.85, 3.75, "Baseline and linear", "Mean baseline\nRidge regression\nDegree-2 Polynomial Ridge", fill=PALE_BLUE, heading_size=19, body_size=17)
-    add_card(slide, 4.75, 1.5, 3.85, 3.75, "Neighbors and trees", "KNN Regressor\nDecision Tree\nRandom Forest", fill=PALE_TEAL, heading_size=19, body_size=17)
-    add_card(slide, 8.85, 1.5, 3.85, 3.75, "Kernel and neural", "RBF SVR\nSmall MLP (ReLU)\nSmall MLP (tanh)", fill=PALE_ORANGE, heading_size=19, body_size=17)
-    add_text(slide, 0.9, 5.65, 11.5, 0.72, "MAE is typical error in popularity points. RMSE penalizes larger misses; R-squared summarizes variance explained. Tolerance rates are not classification accuracy.", size=16, color=NAVY, bold=True, align=PP_ALIGN.CENTER)
+def build_deck():
+    if not OUTLINE_PATH.exists():
+        raise FileNotFoundError(f"Slide outline not found: {OUTLINE_PATH}")
+    if not SPEAKER_NOTES_PATH.exists():
+        raise FileNotFoundError(f"Speaker notes guide not found: {SPEAKER_NOTES_PATH}")
 
-    slide = new_slide(prs, "Final holdout results", 8, "Vivian Rincon Dib", "3:00", "Notebook Section 11; selection criteria in Section 10")
-    add_table(
-        slide, 0.55, 1.48, 7.9, 3.9,
-        ["Model", "CV MAE", "Holdout MAE", "RMSE", "R²"],
-        [
-            ["Random Forest", "15.347", "15.302", "19.202", "0.1303"],
-            ["RBF SVR", "15.577", "15.537", "19.741", "0.0809"],
-            ["KNN", "15.651", "15.354", "19.636", "0.0906"],
-            ["Mean baseline", "17.241", "17.235", "20.591", "~0"],
-        ],
-        widths=[2.5, 1.25, 1.55, 1.35, 1.25],
-        font_size=13,
-    )
-    add_picture_fit(slide, figure_bytes(cells, "d7a8b9c3"), 8.65, 1.35, 4.2, 2.5)
-    add_card(
-        slide, 8.8, 4.0, 3.95, 1.75, "Main result",
-        "Random Forest lowered holdout MAE by 1.933 points (about 11.2%) versus the mean baseline.",
-        fill=PALE_TEAL, accent=TEAL, heading_size=17, body_size=14,
-    )
+    outline = OUTLINE_PATH.read_text(encoding="utf-8")
+    slides = parse_slide_outline(outline)
+    notes = parse_speaker_notes(SPEAKER_NOTES_PATH.read_text(encoding="utf-8"))
+    missing_notes = [item.key for item in slides if item.key not in notes]
+    if missing_notes:
+        raise ValueError(f"Speaker notes are missing slide sections: {missing_notes}")
 
-    slide = new_slide(prs, "Optimization: small gains, same core settings", 9, "Hector Borjas", "2:00", "Notebook Sections 10-11")
-    add_bullets(
-        slide, 0.65, 1.5, 5.5, 4.85,
-        [
-            "Two settings per finalist, both raw and log duration, ranked by five-fold development MAE.",
-            "Selected: Random Forest depth=None/leaf=2; SVR C=10/gamma=scale; KNN k=15/distance.",
-            "Log duration changed CV MAE only slightly: SVR 15.621 → 15.577; KNN 15.652 → 15.651.",
-            "Random Forest raw duration was slightly better: 15.347 vs. 15.348.",
-        ],
-        size=15, gap=12,
-    )
-    add_picture_fit(slide, figure_bytes(cells, "c3d4e5f7"), 6.45, 1.45, 6.25, 4.6)
+    cells = load_notebook_figures()
+    prs = Presentation()
+    prs.slide_width = Inches(WIDTH)
+    prs.slide_height = Inches(HEIGHT)
+    project = re.search(r"(?m)^\*\*Project:\*\*\s*(.+)$", outline)
+    prs.core_properties.title = plain_text(project.group(1)) if project else "Project Presentation"
+    prs.core_properties.subject = "Machine learning project presentation"
+    prs.core_properties.author = "Group 16"
 
-    slide = new_slide(prs, "Generalization and limitations", 10, "Vivian Rincon Dib", "2:00", "Notebook Sections 10-11")
-    add_picture_fit(slide, figure_bytes(cells, "c3d4e5f9"), 0.45, 1.45, 7.2, 4.55)
-    add_bullets(
-        slide, 7.9, 1.55, 4.75, 4.85,
-        [
-            "Training R² is much higher than CV R² for Random Forest and KNN; the Decision Tree has negative CV R².",
-            "Random Forest MAE by holdout range: 24.063 at low scores, 5.308 for scores 26-40, and 26.515 at high scores.",
-            "Popularity also reflects promotion, exposure, playlists, artist recognition, and time; audio-only inputs miss these factors.",
-            "Holdout R² = 0.1303: modest predictive signal, not musical quality or causation.",
-        ],
-        size=14, gap=9,
-    )
-
-    slide = new_slide(prs, "Conclusion: partly predictable, far from fully explained", 11, "Joseph Molina", "1:00", "Notebook Sections 11-12")
-    add_text(slide, 0.85, 1.55, 5.7, 1.25, "15.302", size=52, color=TEAL, bold=True, align=PP_ALIGN.CENTER)
-    add_text(slide, 0.85, 2.72, 5.7, 0.5, "Random Forest holdout MAE", size=19, color=NAVY, bold=True, align=PP_ALIGN.CENTER)
-    add_text(slide, 6.8, 1.55, 5.7, 1.25, "17.235", size=52, color=MUTED, bold=True, align=PP_ALIGN.CENTER)
-    add_text(slide, 6.8, 2.72, 5.7, 0.5, "Mean-baseline holdout MAE", size=19, color=NAVY, bold=True, align=PP_ALIGN.CENTER)
-    add_card(
-        slide, 1.05, 4.0, 11.2, 1.65, "Interpretation",
-        "Audio features provide modest predictive signal (R² = 0.1303). Errors remain high at popularity extremes; popularity is influenced by more than sound.",
-        fill=PALE_BLUE, accent=NAVY, heading_size=18, body_size=17,
-    )
-
-    slide = new_slide(prs, "Questions", 12, "Joseph Molina (moderator)", "2:00", "Backup comparison on the next slide")
-    add_text(slide, 1.3, 2.05, 10.7, 1.0, "Thank you", size=44, color=TEAL, bold=True, align=PP_ALIGN.CENTER)
-    add_text(slide, 1.5, 3.25, 10.3, 0.9, "Questions and discussion", size=28, color=NAVY, align=PP_ALIGN.CENTER)
-    add_text(slide, 1.5, 4.55, 10.3, 0.75, "Backup Slide A contains settings and CV results for every model.", size=17, color=INK, align=PP_ALIGN.CENTER)
-
-    slide = new_slide(prs, "Backup Slide A: full model comparison", "A", "Q&A reference", "Not timed", "Notebook Sections 7 and 10")
-    add_table(
-        slide, 0.38, 1.32, 12.55, 5.25,
-        ["Model", "Main settings", "OOF MAE", "CV R²", "Takeaway"],
-        [
-            ["Random Forest", "100 trees; depth=None; leaf=2", "15.347", "0.1228", "Best CV MAE; train/CV gap."],
-            ["RBF SVR", "C=10; epsilon=2; gamma=scale", "15.621", "0.0709", "CV finalist."],
-            ["KNN", "k=15; distance weighting", "15.652", "0.0641", "CV finalist; train fit did not generalize."],
-            ["MLP (tanh)", "64/32; alpha=1e-4", "15.936", "0.0808", "Best MLP; modest gain."],
-            ["MLP (ReLU)", "64/32; alpha=1e-4", "15.957", "0.0739", "Similar to tanh."],
-            ["Polynomial Ridge", "Degree 2; alpha=10", "16.163", "0.0598", "Better than baseline."],
-            ["Ridge", "alpha=1", "16.722", "0.0287", "Small baseline gain."],
-            ["Mean baseline", "Predict training mean", "17.241", "~0", "Reference."],
-            ["Decision Tree", "Default depth/leaf; seed 42", "20.884", "-0.7285", "Worse than baseline."],
-        ],
-        widths=[1.8, 3.15, 1.15, 1.15, 5.3],
-        font_size=10,
-    )
-
-    if len(slide_notes) != len(prs.slides):
-        raise ValueError(
-            f"Expected notes for {len(prs.slides)} slides, found {len(slide_notes)} Markdown sections."
-        )
-    for slide, notes in zip(prs.slides, slide_notes):
-        slide.notes_slide.notes_text_frame.text = notes
+    for item in slides:
+        if item.number == "1":
+            slide = add_cover(prs, item)
+        else:
+            slide = add_content_slide(prs, item, cells)
+        slide.notes_slide.notes_text_frame.text = notes[item.key]
 
     prs.save(OUTPUT_PATH)
     print(f"Created {OUTPUT_PATH}")
-    print(f"Slides: {len(prs.slides)} (12 timed slides + 1 backup slide)")
+    print(f"Slides: {len(prs.slides)} ({len(slides) - 1} timed slides + 1 backup slide)")
 
 
 if __name__ == "__main__":
