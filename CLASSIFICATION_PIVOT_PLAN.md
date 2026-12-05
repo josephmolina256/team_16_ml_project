@@ -1,17 +1,18 @@
 # Genre Classification Pivot Plan
 
-**Status:** Approved, implemented, and executed top-to-bottom in
-`spotify_genre_classification_deprecated.ipynb`. The track-disjoint and
-artist-component results below answer different generalization questions.
+**Status:** The parameterized notebook and complete K=5, 10, 25, and 50
+sweeps have run. K=112 is paused at 25/28 grouped-CV tasks; K=114 has no
+clean-model-pool support for two labels and is not reported as completed.
+`README.md` and `FINAL_PRESENTATION.md` contain the current result summary.
 
 ## Goal
 
-Rework the deprecated 114-class genre experiment into a defensible, modular
-five-class classification study. The aim is to improve substantially on the
-previous 11.1% accuracy / 0.112 macro-F1 KNN result, which used all 114 genres.
-That result is not directly comparable to a five-class task. No accuracy
-improvement is guaranteed; report both the new majority baseline and the
-audio-only baseline before claiming progress.
+Rework the deprecated 114-class genre experiment into a modular top-K
+classification study for K=5, 10, 25, and 50. The aim is to predict `track_genre`
+within the K labels ranked by mean popularity on a separate discovery fold.
+The earlier 11.1% accuracy / 0.112 macro-F1 KNN result used all 114 genres and
+is not directly comparable to these smaller tasks. No accuracy improvement is
+guaranteed; report each K's majority baseline and feature/model combination.
 
 Use a training-only model-selection process, keep an untouched grouped test
 partition, and make each feature set and classifier independently runnable.
@@ -32,8 +33,9 @@ mean `popularity` over the full file gives:
 | sad | 52.379 |
 | grunge | 49.594 |
 
-These are exploratory candidate classes only. The final five must be selected
-from the training partition, not ranked using the locked test partition.
+These are exploratory full-file candidate classes only. The current workflow
+reselects labels on its separate discovery fold, not from these full-file
+means. Counts below describe the candidate audit, not the current per-K split.
 
 The five candidate classes contain 5,000 rows but only 4,625 unique
 `track_id`s. Within those five labels, 371 IDs have conflicting genre labels
@@ -67,22 +69,20 @@ transparent and is not mistaken for audio/text genre recognition.
 
 ## Recommended data and evaluation design
 
-1. Split the raw rows into development and locked test partitions by
-   `track_id` group, using a fixed seed and a stratified grouped split where
-   feasible. Assert that no ID occurs in both partitions.
-2. On development data only, calculate mean popularity per genre and freeze
-   the top five class names. Record their means and counts.
-3. Filter both partitions to those five labels. Within each partition, remove
-   IDs assigned to more than one selected label, then collapse duplicate
-   same-ID/same-label rows. Record removed counts and resulting class balance.
-   Never resolve a conflict by arbitrarily choosing one genre.
-4. Use five-fold `StratifiedGroupKFold` on development data for comparisons
-   and tuning, grouping on `track_id`. Keep all vectorizers, imputers, scalers,
-   and feature selection inside scikit-learn pipelines so each fold fits
-   preprocessing on its training rows only.
-5. Choose the model and settings using development CV only. Evaluate the
-   locked test partition once at the end. Include assertions for ID disjointness
-   and for the test data never being passed to `.fit()` or search procedures.
+1. Make a track-ID-grouped discovery fold separate from the model pool. Rank
+   genres by mean popularity on discovery data and select the top K classes
+   with clean model-pool support.
+2. In the model pool, remove IDs assigned to conflicting selected labels and
+   collapse repeated same-ID/same-label rows. Never resolve a conflict by
+   arbitrarily choosing one genre.
+3. Make an 80/20 stratified train/test split after cleaning; each test split is
+   specific to its K. Assert track-ID disjointness and that every selected
+   class appears.
+4. Use five-fold `StratifiedGroupKFold` on training data for comparisons and
+   tuning, grouped on `track_id`. Keep vectorizers, imputers, scalers, and
+   feature selection inside pipelines.
+5. Select models and settings with development CV. Treat the repeated per-K
+   test comparisons as exploratory, not as a way to select K.
 
 Because text can identify artists or albums, the primary split estimates
 performance on new tracks, including tracks by familiar artists. Add an
@@ -135,12 +135,11 @@ and hide arbitrary estimator errors.
 
 ## Metrics, tuning, and reporting
 
-- Primary selection metric: macro-F1, because ambiguity removal leaves class
-  counts between 725 and 999. Also report accuracy, balanced accuracy,
+- Primary selection metric: macro-F1. Also report accuracy, balanced accuracy,
   weighted-F1, and per-class precision/recall/F1.
-- Report a confusion matrix for every finalist. For this five-class task,
-  describe ROC-AUC as multiclass one-vs-rest macro AUC (and state how scores
-  were obtained); do not label it binary ROC-AUC.
+- Report confusion matrices for selected models. For multiclass ROC-AUC,
+  specify one-vs-rest macro AUC and how scores were obtained; do not label it
+  binary ROC-AUC.
 - Compare all feature sets on a consistent grouped CV split. Report fold
   variation alongside the mean; keep training-only preprocessing in pipelines.
 - Tune a small set of meaningful parameters with randomized search first,
@@ -156,8 +155,9 @@ and hide arbitrary estimator errors.
 
 ## Notebook structure and collaboration
 
-Retain the old notebook as reference and make the revised classification
-notebook's sections independent: configuration/data audit; target and
+Keep the legacy filename `spotify_genre_classification_deprecated.ipynb` as
+the active parameterized classification notebook. Keep its sections
+independent: configuration/data audit; target and
 duplicate policy; grouped split; feature-set builders; model registry;
 baseline/CV comparison; tuning; single final evaluation; error analysis and
 conclusions. Put shared preprocessing and scoring in small reusable functions.
@@ -169,7 +169,7 @@ in named tables keyed by model and feature set; use explicit statuses for
 planned/unsupported models, and fail loudly for unexpected fit or evaluation
 errors.
 
-## Initial implementation results
+## Initial five-class implementation (historical snapshot)
 
 The training-only ranking selected `pop-film`, `k-pop`, `chill`, `sad`, and
 `indian`; this differs from the exploratory full-file top five, whose fifth
@@ -184,26 +184,37 @@ accuracy and 0.910 macro-F1. These high scores are for new tracks that may
 share artists with training tracks; they do not establish generalization to
 unseen artists.
 
-The notebook's artist-component diagnostic used the selected primary pipeline
-without retuning on artist folds. It found 566 connected artist groups, with
-the largest containing 1,538 tracks. Fold sizes ranged from 386 to 1,708;
-pooled out-of-fold accuracy was 41.6% and macro-F1 was 0.409. Fold accuracy
-ranged from 27.8% to 61.1%. The large collaboration component makes these
-folds highly uneven, so this is a stress test rather than a directly
-comparable headline score. Still, the sharp drop indicates that the 91.9%
-track-disjoint result should not be claimed for unseen artists.
+Those scores describe the first K=5 notebook version and are retained only as
+historical context. The current top-K runner uses the later notebook split and
+its saved CSVs are the authority for current metrics.
 
-## Decisions to confirm before notebook edits
+## Current full-notebook top-K sweep
 
-Approved design choices:
+The completed K=5, 10, 25, and 50 runs each execute the complete notebook.
+LinearSVC with combined structured and character-TF-IDF features led the
+primary results at each K:
 
-1. Select the five labels by training-partition mean popularity; use the full
-   dataset ranking above only as an exploratory candidate list.
+| K | Clean tracks | Test tracks | Majority baseline | CV macro-F1 | Test accuracy | Test macro-F1 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | 3,397 | 680 | 23.519% | 0.923 | 93.5% | 0.930 |
+| 10 | 6,594 | 1,319 | 12.133% | 0.876 | 90.8% | 0.899 |
+| 25 | 16,929 | 3,386 | 4.726% | 0.852 | 89.0% | 0.889 |
+| 50 | 26,625 | 5,325 | 3.005% | 0.789 | 83.2% | 0.814 |
+
+Test sets differ by K and have been compared during exploration; do not use
+these scores to choose K. K=112 remains paused at 25/28 grouped-CV tasks. K=114
+is unsupported because two genres have no clean model-pool support.
+
+## Approved design choices
+
+1. Select the top K labels by mean popularity on a discovery fold separate
+   from the model pool.
 2. Drop tracks with conflicting labels among the selected classes, then
    deduplicate same-label repeats by `track_id`.
 3. Test `track_name`, `artists`, and `album_name` separately and combined.
-4. Use a track-ID-grouped locked test split and grouped CV; add an
-   artist-disjoint check as a secondary analysis if feasible.
+4. Use a track-ID-grouped discovery fold and five-fold grouped CV; report the
+   per-K stratified test split separately. Add artist-disjoint evaluation as a
+   distinct generalization question.
 5. Keep popularity-assisted runs separate from the primary audio/text
    comparisons. Use 70% test accuracy as a stretch target, with macro-F1 as
    the model-selection metric.

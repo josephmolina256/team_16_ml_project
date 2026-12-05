@@ -14,7 +14,7 @@ from pptx.util import Inches, Pt
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTEBOOK_PATH = ROOT / "spotify_model_training.ipynb"
+NOTEBOOK_PATH = ROOT / "spotify_genre_classification_deprecated.ipynb"
 OUTLINE_PATH = ROOT / "FINAL_PRESENTATION.md"
 SPEAKER_NOTES_PATH = ROOT / "PRESENTATION_SPEAKER_NOTES.md"
 OUTPUT_PATH = ROOT / "FINAL_PRESENTATION.pptx"
