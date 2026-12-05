@@ -1,4 +1,5 @@
 import base64
+import csv
 import json
 import re
 from dataclasses import dataclass
@@ -18,6 +19,9 @@ NOTEBOOK_PATH = ROOT / "spotify_genre_classification_deprecated.ipynb"
 OUTLINE_PATH = ROOT / "FINAL_PRESENTATION.md"
 SPEAKER_NOTES_PATH = ROOT / "PRESENTATION_SPEAKER_NOTES.md"
 OUTPUT_PATH = ROOT / "FINAL_PRESENTATION.pptx"
+CV_RESULTS_PATH = ROOT / "results" / "genre_topk_sweep" / "cv.csv"
+TEST_RESULTS_PATH = ROOT / "results" / "genre_topk_sweep" / "test.csv"
+ARTIST_RESULTS_PATH = ROOT / "results" / "genre_topk_sweep" / "artist_cv.csv"
 
 WIDTH = 13.333
 HEIGHT = 7.5
@@ -179,15 +183,25 @@ def load_notebook_figures():
 
 
 def figure_bytes(cells, cell_id):
+    cell_id, separator, image_number = cell_id.partition("#")
+    image_index = int(image_number) - 1 if separator else 0
     cell = cells.get(cell_id)
     if cell is None:
         raise ValueError(f"Notebook cell {cell_id!r} was not found.")
+    images = []
     for output in cell.get("outputs", []):
         image = output.get("data", {}).get("image/png")
         if image:
             if isinstance(image, list):
                 image = "".join(image)
-            return base64.b64decode(image)
+            images.append(base64.b64decode(image))
+    if 0 <= image_index < len(images):
+        return images[image_index]
+    if images:
+        raise ValueError(
+            f"Notebook cell {cell_id!r} has {len(images)} figures; "
+            f"figure index {image_index + 1} was requested."
+        )
     raise ValueError(f"Notebook cell {cell_id!r} has no saved PNG figure.")
 
 
@@ -254,14 +268,19 @@ def add_table(slide, x, y, w, h, headers, rows):
         Inches(x), Inches(y), Inches(w), Inches(h),
     )
     table = table_shape.table
-    if len(headers) == 4:
-        widths = [2.25, 2.85, 1.65, w - 6.75]
-        for index, width in enumerate(widths):
-            table.columns[index].width = Inches(width)
-    elif len(headers) == 5:
-        widths = [1.7, 1.35, 1.35, 1.4, w - 5.8]
-        for index, width in enumerate(widths):
-            table.columns[index].width = Inches(width)
+    if len(headers) == 5:
+        if "Best CV model and features" in headers:
+            proportions = [0.09, 0.16, 0.37, 0.19, 0.19]
+        elif headers[0] == "Model":
+            proportions = [0.30, 0.175, 0.175, 0.175, 0.175]
+        else:
+            proportions = [0.10, 0.18, 0.20, 0.27, 0.24]
+        for index, proportion in enumerate(proportions):
+            table.columns[index].width = Inches(w * proportion)
+    elif len(headers) == 4:
+        proportions = [0.22, 0.27, 0.18, 0.33]
+        for index, proportion in enumerate(proportions):
+            table.columns[index].width = Inches(w * proportion)
     for row_index, values in enumerate([headers] + rows):
         for col_index, value in enumerate(values):
             cell = table.cell(row_index, col_index)
@@ -283,6 +302,241 @@ def add_table(slide, x, y, w, h, headers, rows):
                 paragraph.font.bold = row_index == 0
                 paragraph.font.color.rgb = WHITE if row_index == 0 else INK
     return table_shape
+
+
+MODEL_CV_TASKS = {
+    "Backup Slide B": ("Dummy majority", "structured"),
+    "Backup Slide C": ("KNN", "structured"),
+    "Backup Slide D": ("Decision Tree", "structured"),
+    "Backup Slide E": ("Logistic Regression", "structured"),
+    "Backup Slide F": ("Random Forest", "structured"),
+    "Backup Slide G": ("Extra Trees", "structured"),
+    "Backup Slide H": ("HistGradientBoosting", "structured"),
+    "Backup Slide I": ("RBF SVC", "structured"),
+    "Backup Slide J": ("LinearSVC", "combined_char"),
+    "Backup Slide K": ("MLP", "structured"),
+}
+
+
+def load_model_cv_series():
+    scores = {}
+    with CV_RESULTS_PATH.open(encoding="utf-8", newline="") as source:
+        for row in csv.DictReader(source):
+            key = (row["model"], row["feature_set"])
+            scores.setdefault(key, {})[int(row["k"])] = float(row["f1_macro_mean"])
+
+    series = {}
+    for slide_key, model_task in MODEL_CV_TASKS.items():
+        task_scores = scores.get(model_task, {})
+        missing = [k for k in (5, 10, 25, 50) if k not in task_scores]
+        if missing:
+            raise ValueError(f"{CV_RESULTS_PATH} is missing {model_task} scores for K={missing}.")
+        series[slide_key] = [task_scores[k] for k in (5, 10, 25, 50)]
+    return series
+
+
+def load_artist_gap_metrics():
+    test_accuracy = None
+    with TEST_RESULTS_PATH.open(encoding="utf-8", newline="") as source:
+        for row in csv.DictReader(source):
+            if row["k"] == "5" and row["task"] == "LinearSVC | combined_char":
+                test_accuracy = float(row["accuracy"])
+                break
+    if test_accuracy is None:
+        raise ValueError(f"{TEST_RESULTS_PATH} is missing the K=5 primary finalist.")
+
+    artist_scores = []
+    with ARTIST_RESULTS_PATH.open(encoding="utf-8", newline="") as source:
+        for row in csv.DictReader(source):
+            if row["k"] == "5":
+                artist_scores.append(float(row["accuracy"]))
+    if not artist_scores:
+        raise ValueError(f"{ARTIST_RESULTS_PATH} is missing the K=5 artist diagnostic.")
+    return test_accuracy, min(artist_scores), max(artist_scores)
+
+
+def add_panel(slide, x, y, w, h):
+    shape = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h),
+    )
+    shape.fill.solid()
+    shape.fill.fore_color.rgb = WHITE
+    shape.line.color.rgb = RGBColor(225, 232, 238)
+    return shape
+
+
+def add_score_panel(slide, x, y, w, h, values, title, subtitle="", color=TEAL):
+    add_panel(slide, x, y, w, h)
+    add_text(slide, x + 0.24, y + 0.20, w - 0.48, 0.36, title, size=17, color=NAVY, bold=True)
+    if subtitle:
+        add_text(slide, x + 0.24, y + 0.58, w - 0.48, 0.34, subtitle, size=10, color=MUTED)
+
+    labels = ("K=5", "K=10", "K=25", "K=50")
+    row_top = y + 1.20
+    row_gap = (h - 1.55) / len(values)
+    label_w = 0.62
+    value_w = 0.62
+    bar_x = x + 0.24 + label_w
+    bar_w = w - 0.48 - label_w - value_w
+    for index, (label, value) in enumerate(zip(labels, values)):
+        row_y = row_top + index * row_gap
+        add_text(slide, x + 0.24, row_y, label_w - 0.08, 0.28, label, size=11, color=INK, bold=True)
+        back = slide.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE, Inches(bar_x), Inches(row_y + 0.03),
+            Inches(bar_w), Inches(0.20),
+        )
+        back.fill.solid()
+        back.fill.fore_color.rgb = RGBColor(232, 238, 242)
+        back.line.fill.background()
+        fill_width = max(0.025, bar_w * min(max(value, 0), 1))
+        bar = slide.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE, Inches(bar_x), Inches(row_y + 0.03),
+            Inches(fill_width), Inches(0.20),
+        )
+        bar.fill.solid()
+        bar.fill.fore_color.rgb = color
+        bar.line.fill.background()
+        add_text(
+            slide, x + w - value_w - 0.20, row_y - 0.01, value_w, 0.28,
+            f"{value:.3f}", size=11, color=NAVY, bold=True, align=PP_ALIGN.RIGHT,
+        )
+
+
+def add_feature_panel(slide):
+    x, y, w, h = 7.05, 1.38, 5.70, 5.05
+    add_panel(slide, x, y, w, h)
+    add_text(slide, x + 0.24, y + 0.20, w - 0.48, 0.36, "FEATURE SETS", size=17, color=NAVY, bold=True)
+    rows = [
+        ("AUDIO", "10 Spotify audio features"),
+        ("STRUCTURED", "Audio + explicit, key, mode, time signature"),
+        ("TEXT", "Track / artist / album · word and character TF-IDF"),
+        ("PRIMARY", "Combined structured + character text"),
+        ("DIAGNOSTIC", "Popularity-assisted; kept separate"),
+    ]
+    for index, (label, detail) in enumerate(rows):
+        row_y = y + 0.80 + index * 0.80
+        accent = RGBColor(208, 142, 70) if label == "DIAGNOSTIC" else TEAL
+        marker = slide.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x + 0.24), Inches(row_y + 0.04),
+            Inches(0.12), Inches(0.52),
+        )
+        marker.fill.solid()
+        marker.fill.fore_color.rgb = accent
+        marker.line.fill.background()
+        add_text(slide, x + 0.50, row_y, w - 0.76, 0.25, label, size=10, color=accent, bold=True)
+        add_text(slide, x + 0.50, row_y + 0.25, w - 0.78, 0.40, detail, size=12, color=INK)
+
+
+def add_topk_panel(slide):
+    x, y, w, h = 7.05, 1.38, 5.70, 5.05
+    add_panel(slide, x, y, w, h)
+    add_text(slide, x + 0.24, y + 0.20, w - 0.48, 0.36, "LABEL SET SIZE", size=17, color=NAVY, bold=True)
+    cards = [("5", "genres"), ("10", "genres"), ("25", "genres"), ("50", "genres")]
+    card_w = (w - 0.64) / 4
+    for index, (k, label) in enumerate(cards):
+        card_x = x + 0.24 + index * (card_w + 0.04)
+        card = slide.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE, Inches(card_x), Inches(y + 0.82),
+            Inches(card_w), Inches(0.94),
+        )
+        card.fill.solid()
+        card.fill.fore_color.rgb = RGBColor(233, 245, 244)
+        card.line.fill.background()
+        add_text(slide, card_x, y + 0.94, card_w, 0.40, k, size=24, color=TEAL, bold=True, align=PP_ALIGN.CENTER)
+        add_text(slide, card_x, y + 1.34, card_w, 0.22, label, size=9, color=MUTED, align=PP_ALIGN.CENTER)
+    add_text(slide, x + 0.24, y + 2.10, w - 0.48, 0.28, "K=5 example labels", size=12, color=NAVY, bold=True)
+    genre_labels = ("pop-film", "k-pop", "sad", "chill", "grunge")
+    for index, label in enumerate(genre_labels):
+        chip_x = x + 0.24 + (index % 2) * 2.62
+        chip_y = y + 2.55 + (index // 2) * 0.58
+        add_text(slide, chip_x, chip_y, 2.40, 0.35, label, size=13, color=INK, bold=True)
+    add_text(
+        slide, x + 0.24, y + 4.45, w - 0.48, 0.36,
+        "Genres are ranked on a separate discovery fold.",
+        size=11, color=MUTED,
+    )
+
+
+def add_evaluation_panel(slide):
+    x, y, w, h = 7.05, 1.38, 5.70, 5.05
+    add_panel(slide, x, y, w, h)
+    add_text(slide, x + 0.24, y + 0.20, w - 0.48, 0.36, "EVALUATION FLOW", size=17, color=NAVY, bold=True)
+    steps = [
+        ("01", "DISCOVERY FOLD", "Rank genres by mean popularity"),
+        ("02", "CLEAN + SPLIT", "Remove conflicting IDs; stratify each K"),
+        ("03", "MODEL COMPARISON", "5-fold track-grouped CV + test summary"),
+    ]
+    for index, (number, title, detail) in enumerate(steps):
+        row_y = y + 0.88 + index * 1.28
+        circle = slide.shapes.add_shape(
+            MSO_SHAPE.OVAL, Inches(x + 0.25), Inches(row_y + 0.08),
+            Inches(0.48), Inches(0.48),
+        )
+        circle.fill.solid()
+        circle.fill.fore_color.rgb = TEAL
+        circle.line.fill.background()
+        add_text(slide, x + 0.25, row_y + 0.17, 0.48, 0.22, number, size=10, color=WHITE, bold=True, align=PP_ALIGN.CENTER)
+        add_text(slide, x + 0.90, row_y, w - 1.16, 0.28, title, size=11, color=TEAL, bold=True)
+        add_text(slide, x + 0.90, row_y + 0.33, w - 1.18, 0.54, detail, size=13, color=INK)
+
+
+def add_model_family_panel(slide):
+    x, y, w, h = 7.05, 1.38, 5.70, 5.05
+    add_panel(slide, x, y, w, h)
+    add_text(slide, x + 0.24, y + 0.20, w - 0.48, 0.36, "MODEL FAMILIES", size=17, color=NAVY, bold=True)
+    groups = [
+        ("BASELINE", "Dummy majority"),
+        ("REQUIRED", "KNN · Decision Tree · Logistic Regression · Random Forest"),
+        ("EXTENSIONS", "Extra Trees · RBF SVC · LinearSVC · MLP · HistGradientBoosting"),
+    ]
+    for index, (label, detail) in enumerate(groups):
+        row_y = y + 0.95 + index * 1.25
+        add_text(slide, x + 0.27, row_y, w - 0.54, 0.28, label, size=10, color=TEAL, bold=True)
+        add_text(slide, x + 0.27, row_y + 0.34, w - 0.58, 0.75, detail, size=14, color=INK)
+
+
+def add_artist_gap_panel(slide, test_accuracy, artist_min, artist_max):
+    x, y, w, h = 7.05, 1.38, 5.70, 5.05
+    add_panel(slide, x, y, w, h)
+    add_text(slide, x + 0.24, y + 0.20, w - 0.48, 0.36, "K=5 GENERALIZATION CHECK", size=16, color=NAVY, bold=True)
+    add_text(slide, x + 0.24, y + 0.74, w - 0.48, 0.42, "Track-disjoint test accuracy", size=11, color=MUTED)
+    chart_x, chart_w = x + 0.35, w - 0.70
+    row_y = y + 1.35
+    background = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, Inches(chart_x), Inches(row_y),
+        Inches(chart_w), Inches(0.32),
+    )
+    background.fill.solid()
+    background.fill.fore_color.rgb = RGBColor(232, 238, 242)
+    background.line.fill.background()
+    bar = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, Inches(chart_x), Inches(row_y),
+        Inches(chart_w * test_accuracy), Inches(0.32),
+    )
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = TEAL
+    bar.line.fill.background()
+    add_text(slide, chart_x + chart_w * test_accuracy - 0.78, row_y + 0.02, 0.68, 0.24, f"{test_accuracy:.1%}", size=10, color=WHITE, bold=True, align=PP_ALIGN.RIGHT)
+
+    add_text(slide, x + 0.24, y + 2.06, w - 0.48, 0.42, "Artist-disjoint fold accuracy range", size=11, color=MUTED)
+    row_y = y + 2.74
+    background = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, Inches(chart_x), Inches(row_y),
+        Inches(chart_w), Inches(0.32),
+    )
+    background.fill.solid()
+    background.fill.fore_color.rgb = RGBColor(232, 238, 242)
+    background.line.fill.background()
+    range_bar = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, Inches(chart_x + chart_w * artist_min), Inches(row_y),
+        Inches(chart_w * (artist_max - artist_min)), Inches(0.32),
+    )
+    range_bar.fill.solid()
+    range_bar.fill.fore_color.rgb = RGBColor(208, 142, 70)
+    range_bar.line.fill.background()
+    add_text(slide, chart_x + chart_w * artist_min - 0.35, row_y + 0.43, 0.75, 0.25, f"{artist_min:.1%}", size=10, color=INK)
+    add_text(slide, chart_x + chart_w * artist_max - 0.35, row_y + 0.43, 0.75, 0.25, f"{artist_max:.1%}", size=10, color=INK, align=PP_ALIGN.RIGHT)
+    add_text(slide, x + 0.24, y + 3.65, w - 0.48, 0.82, "Different split design; folds are uneven. Do not treat this as a directly comparable headline score.", size=12, color=INK)
 
 
 def add_footer(slide, item):
@@ -315,7 +569,7 @@ def add_cover(prs, item):
     return slide
 
 
-def add_content_slide(prs, item, cells):
+def add_content_slide(prs, item, cells, model_cv_series, artist_gap_metrics):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     slide.background.fill.solid()
     slide.background.fill.fore_color.rgb = PAPER
@@ -327,7 +581,45 @@ def add_content_slide(prs, item, cells):
     band.line.fill.background()
     add_text(slide, 0.58, 0.33, 12.1, 0.65, item.title, size=27, color=NAVY, bold=True)
 
-    if item.table_rows and item.figure_cell:
+    if item.key == "Slide 3":
+        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
+        add_topk_panel(slide)
+    elif item.key == "Slide 5":
+        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
+        add_feature_panel(slide)
+    elif item.key == "Slide 6":
+        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
+        add_evaluation_panel(slide)
+    elif item.key == "Slide 7":
+        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=15)
+        add_model_family_panel(slide)
+    elif item.key == "Slide 8":
+        add_table(slide, 0.45, 1.45, 6.65, 3.75, item.table_headers, item.table_rows)
+        add_score_panel(
+            slide, 7.30, 1.45, 5.45, 3.75,
+            model_cv_series["Backup Slide J"],
+            "CV macro-F1 by class count",
+            "LinearSVC · structured + character text",
+        )
+        if item.bullets:
+            add_bullets(slide, 0.65, 5.35, 12.0, 1.15, item.bullets, size=12)
+    elif item.key == "Slide 9" and item.table_rows and item.figure_cell:
+        add_table(slide, 0.45, 1.4, 7.65, 3.7, item.table_headers, item.table_rows)
+        add_picture_fit(slide, figure_bytes(cells, item.figure_cell), 8.35, 1.4, 4.35, 3.7)
+        if item.bullets:
+            add_bullets(slide, 0.65, 5.25, 12.0, 1.3, item.bullets, size=12)
+    elif item.key == "Slide 11":
+        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
+        add_artist_gap_panel(slide, *artist_gap_metrics)
+    elif item.key in MODEL_CV_TASKS:
+        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
+        subtitle = "Combined + character TF-IDF" if item.key == "Backup Slide J" else "Structured features"
+        color = TEAL if item.key == "Backup Slide J" else NAVY
+        add_score_panel(
+            slide, 7.05, 1.38, 5.70, 5.05,
+            model_cv_series[item.key], "Grouped CV macro-F1", subtitle, color,
+        )
+    elif item.table_rows and item.figure_cell:
         add_table(slide, 0.5, 1.4, 7.65, 3.7, item.table_headers, item.table_rows)
         add_picture_fit(slide, figure_bytes(cells, item.figure_cell), 8.35, 1.4, 4.35, 3.7)
         if item.bullets:
@@ -366,6 +658,8 @@ def build_deck():
         raise ValueError(f"Speaker notes are missing slide sections: {missing_notes}")
 
     cells = load_notebook_figures()
+    model_cv_series = load_model_cv_series()
+    artist_gap_metrics = load_artist_gap_metrics()
     prs = Presentation()
     prs.slide_width = Inches(WIDTH)
     prs.slide_height = Inches(HEIGHT)
@@ -378,7 +672,7 @@ def build_deck():
         if item.number == "1":
             slide = add_cover(prs, item)
         else:
-            slide = add_content_slide(prs, item, cells)
+            slide = add_content_slide(prs, item, cells, model_cv_series, artist_gap_metrics)
         slide.notes_slide.notes_text_frame.text = notes[item.key]
 
     prs.save(OUTPUT_PATH)

@@ -116,9 +116,11 @@ This Markdown file is the source for visible PowerPoint slide text and tables. T
 - The rows are LinearSVC with combined structured and character-TF-IDF features.
 - These per-K test scores are descriptive. The test partitions differ and have been compared during exploration.
 - The K=5 test score is not a result for all 114 genres.
+- The K=5 confusion matrix at right shows class-level errors for the combined character-text model.
 
 **Speaker:** Vivian Rincon Dib \
 **Statistics:** One stratified test split per K, evaluated after model selection. \
+**Figure cell:** `cd706ab8#1` \
 **Source:** `results/genre_topk_sweep/test.csv`
 
 ## Slide 10: Required Classifiers on Structured Features (2:00)
