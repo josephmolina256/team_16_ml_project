@@ -167,9 +167,9 @@ The confirmed plan uses the ten audio features in `spotify_model_training.ipynb`
 4. Assign speaking sections to all group members and rehearse timing and transitions.
 5. Confirm whether the notebook and presentation were submitted before the assigned presentation time, December 2, 2026 at 9:45 a.m.
 
-**Progress:** The Markdown outline is parsed as the source for visible slide titles, bullets, and the backup comparison table. The speaker guide supplies speaker notes, and marked figure cell IDs identify notebook visuals. The generated PowerPoint contains 12 timed slides plus a backup slide.
+**Progress:** The Markdown outline is parsed as the source for visible slide titles, bullets, and the backup comparison table. The speaker guide supplies speaker notes, and marked figure cell IDs identify notebook visuals. The presentation contains 12 timed slides plus 10 untimed backups: one full-model comparison and one slide for each of the nine model entries.
 
-**Completion evidence:** The repository contains a Markdown-first outline, model-results backup slide, speaker/study guide, and generated PowerPoint. Rebuild and compare the deck after any outline change; confirm actual submission/presentation status because the scheduled December 2, 2026 presentation date has passed.
+**Completion evidence:** The repository contains a Markdown-first outline, model-results and model-specific backup slides, speaker/study guide, and generated PowerPoint. Rebuild and compare the deck after any outline change; confirm actual submission/presentation status because the scheduled December 2, 2026 presentation date has passed.
 
 ## Remaining Presentation Actions
 

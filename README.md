@@ -64,7 +64,7 @@ Rebuild the editable PowerPoint after updating the Markdown slide outline:
 python scripts/build_presentation.py
 ```
 
-`FINAL_PRESENTATION.md` is the source of all visible slide text and tables. The builder parses its slide sections, embeds notebook figures identified by their cell IDs, and loads the longer presenter notes from `PRESENTATION_SPEAKER_NOTES.md`.
+`FINAL_PRESENTATION.md` is the source of all visible slide text and tables. The deck contains 12 timed slides and 10 untimed backup slides: one full-model comparison plus one slide for each of the nine model entries. The builder parses its slide sections, embeds notebook figures identified by their cell IDs, and loads the longer presenter notes from `PRESENTATION_SPEAKER_NOTES.md`.
 
 ## Repository guide
 

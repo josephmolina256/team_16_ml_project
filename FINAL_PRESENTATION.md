@@ -157,7 +157,7 @@ This is the finalized Markdown slide outline and the source of all visible Power
 
 - Questions and discussion
 - Backup visuals: feature associations in Section 4 and model/error tables in Sections 10-11.
-- Use Backup Slide A for all-model settings, cross-validation MAE, and model-specific takeaways.
+- Use Backup Slide A for the all-model comparison and Backup Slides B-J for individual model settings and results.
 
 **Speaker:** Joseph Molina (moderator) \
 
@@ -180,10 +180,100 @@ All nine Phase 6 models used the same ten raw-duration features and five-fold st
 | Mean Baseline | Predicts training-target mean | 17.241 | Reference point for all models. |
 | Decision Tree Regressor | Default depth/leaf settings, seed 42 | 20.884 | Worse than baseline; negative CV R-squared. |
 
+## Backup Slide B: Mean Baseline (not timed)
+
+- Predicts the development-training target mean for every track; it is a reference baseline, not a learned audio-feature model.
+- Phase 6 pooled out-of-fold CV: MAE 17.241 and R-squared approximately 0.
+- Locked holdout: MAE 17.235, RMSE 20.591, and R-squared approximately 0.
+- Random Forest lowers holdout MAE by 1.933 popularity points (about 11.2%) against this baseline.
+
+**Speaker:** Joseph Molina (Q&A reference) \
+**Source:** `spotify_model_training.ipynb`, Sections 7, 10, and 11
+
+## Backup Slide C: Ridge Regression (not timed)
+
+- Linear regression with L2 regularization (`alpha=1`); the shared pipeline standardizes the ten audio features.
+- Phase 6 pooled out-of-fold CV: MAE 16.722 and R-squared 0.0287, a modest improvement over the mean baseline.
+- Holdout results are not reported; Ridge was not among the three finalists evaluated in Phase 7.
+- Its result suggests limited linear predictive signal from the fixed audio-only features.
+
+**Speaker:** Hector Borjas (Q&A reference) \
+**Source:** `spotify_model_training.ipynb`, Sections 7 and 10
+
+## Backup Slide D: KNN Regressor (not timed)
+
+- Uses standardized audio features and 15-neighbor distance weighting; tuning selected `log1p(duration_ms)` and retained all other features.
+- Phase 6 pooled out-of-fold CV: MAE 15.652 and R-squared 0.0641; tuned development CV MAE: 15.651.
+- Locked holdout: MAE 15.354, RMSE 19.636, and R-squared 0.0906.
+- The near-perfect mean training-fold R-squared (0.9906) versus OOF R-squared (0.0641) shows a large generalization gap.
+
+**Speaker:** Hector Borjas (Q&A reference) \
+**Source:** `spotify_model_training.ipynb`, Sections 7, 10, and 11
+
+## Backup Slide E: Decision Tree Regressor (not timed)
+
+- A single tree with default depth and leaf-size settings (`random_state=42`); scaling is present in the shared pipeline but is not needed for tree splits.
+- Phase 6 pooled out-of-fold CV: MAE 20.884 and R-squared -0.7285, worse than the mean baseline.
+- Holdout results are not reported; this model did not advance to Phase 7.
+- Training-fold R-squared was 0.9906, showing severe overfitting relative to its poor OOF performance.
+
+**Speaker:** Hector Borjas (Q&A reference) \
+**Source:** `spotify_model_training.ipynb`, Sections 7 and 10
+
+## Backup Slide F: Random Forest Regressor (not timed)
+
+- Ensemble of 100 trees with `max_depth=None` and `min_samples_leaf=2`; fold-local feature selection retained all ten features.
+- Phase 6 pooled out-of-fold CV: MAE 15.347 and R-squared 0.1228; tuned CV kept the same tree settings and raw duration.
+- Locked holdout: MAE 15.302, RMSE 19.202, and R-squared 0.1303, the best holdout MAE among the reported models.
+- Holdout MAE is 1.933 points (about 11.2%) below the mean baseline, but the explained variance remains modest.
+
+**Speaker:** Vivian Rincon Dib (Q&A reference) \
+**Source:** `spotify_model_training.ipynb`, Sections 7, 10, and 11
+
+## Backup Slide G: Polynomial Ridge (not timed)
+
+- Degree-2 polynomial feature expansion followed by Ridge regression (`alpha=10`), with standardization in the shared pipeline.
+- Phase 6 pooled out-of-fold CV: MAE 16.163 and R-squared 0.0598, better than the baseline but behind the three finalists.
+- Holdout results are not reported; this model was not evaluated in the final holdout comparison.
+- Adding pairwise and squared terms did not outperform the tuned Random Forest, SVR, or KNN candidates.
+
+**Speaker:** Hector Borjas (Q&A reference) \
+**Source:** `spotify_model_training.ipynb`, Sections 7 and 10
+
+## Backup Slide H: RBF Support Vector Regression (not timed)
+
+- RBF-kernel SVR with `C=10`, `epsilon=2`, `gamma="scale"`, and `max_iter=20,000`; tuning selected `log1p(duration_ms)`.
+- Phase 6 pooled out-of-fold CV: MAE 15.621 and R-squared 0.0709; tuned development CV MAE: 15.577.
+- Locked holdout: MAE 15.537, RMSE 19.741, and R-squared 0.0809.
+- The small tuning gain kept SVR among the finalists, but its holdout MAE was higher than Random Forest and KNN.
+
+**Speaker:** Hector Borjas (Q&A reference) \
+**Source:** `spotify_model_training.ipynb`, Sections 7, 10, and 11
+
+## Backup Slide I: Small MLP (ReLU) (not timed)
+
+- Feed-forward neural regressor with hidden layers `(64, 32)`, ReLU activation, `alpha=0.0001`, and early stopping.
+- Phase 6 pooled out-of-fold CV: MAE 15.957 and R-squared 0.0739.
+- Holdout results are not reported; the MLP was not among the three models selected for Phase 7.
+- It modestly beats the mean baseline on CV MAE but does not outperform the tuned finalists.
+
+**Speaker:** Hector Borjas (Q&A reference) \
+**Source:** `spotify_model_training.ipynb`, Sections 7 and 10
+
+## Backup Slide J: Small MLP (tanh) (not timed)
+
+- Feed-forward neural regressor with hidden layers `(64, 32)`, tanh activation, `alpha=0.0001`, and early stopping.
+- Phase 6 pooled out-of-fold CV: MAE 15.936 and R-squared 0.0808.
+- Holdout results are not reported; the MLP was not among the three models selected for Phase 7.
+- It slightly outperforms the ReLU variant on CV MAE, but remains behind the tuned finalists.
+
+**Speaker:** Hector Borjas (Q&A reference) \
+**Source:** `spotify_model_training.ipynb`, Sections 7 and 10
+
 ## Update Log
 
 - Phase 7 now compares fold-local mutual-information selection at k=5, 8, and 10; cross-validation retained all ten features.
 - Phases 1-9 supplied the data audit, EDA, preparation protocol, cross-validation, tuning, holdout results, interpretation, and clean-run evidence now referenced by the slides.
-- Phase 10 assigns all five speakers, finalizes the 18-minute talk plus 2-minute Q&A outline, and adds a full-model backup comparison.
+- Phase 10 assigns all five speakers, finalizes the 18-minute talk plus 2-minute Q&A outline, and adds a full-model comparison plus one untimed slide per model.
 - `PRESENTATION_SPEAKER_NOTES.md` is the running slide-by-slide speaker and study guide. The PowerPoint builder parses visible slide text and tables from this Markdown outline and adds the guide's slide notes.
 - Remaining team actions: confirm submission/presentation status and verify the deck on the presentation machine before reusing it.

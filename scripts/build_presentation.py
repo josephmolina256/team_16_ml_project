@@ -87,7 +87,7 @@ def parse_slide_outline(markdown):
 
         if is_backup:
             key = heading_without_duration.split(":", 1)[0].strip()
-            number = "A"
+            number = key.split()[-1]
             title = heading_without_duration.split(":", 1)[1].strip()
         else:
             prefix, title = heading_without_duration.split(":", 1)
@@ -144,7 +144,7 @@ def parse_slide_outline(markdown):
 
     if not slides:
         raise ValueError(f"No slide sections found in {OUTLINE_PATH}.")
-    timed_slides = [slide for slide in slides if slide.number != "A"]
+    timed_slides = [slide for slide in slides if slide.key.startswith("Slide ")]
     expected_numbers = [str(number) for number in range(1, len(timed_slides) + 1)]
     if [slide.number for slide in timed_slides] != expected_numbers:
         raise ValueError("Slide numbers in FINAL_PRESENTATION.md must be sequential from 1.")
@@ -383,7 +383,9 @@ def build_deck():
 
     prs.save(OUTPUT_PATH)
     print(f"Created {OUTPUT_PATH}")
-    print(f"Slides: {len(prs.slides)} ({len(slides) - 1} timed slides + 1 backup slide)")
+    timed_count = sum(slide.key.startswith("Slide ") for slide in slides)
+    backup_count = len(slides) - timed_count
+    print(f"Slides: {len(prs.slides)} ({timed_count} timed + {backup_count} backup)")
 
 
 if __name__ == "__main__":

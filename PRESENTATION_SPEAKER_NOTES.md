@@ -297,6 +297,150 @@ When changing a slide or adding a statistic, update this guide and `FINAL_PRESEN
 - Why are these values not the same as the final holdout results?
   - **Answer:** They are Phase 6 cross-validation scores on development folds, while holdout results come from a separate final set scored once after selection.
 
+## Backup Slide B: Mean Baseline — Joseph (Q&A reference)
+
+- Predicts the mean popularity from the training portion of each fold; it uses no learned relationship between audio features and popularity.
+- Phase 6 pooled OOF CV MAE is 17.241 with R-squared approximately zero. The holdout result is MAE 17.235, RMSE 20.591, and R-squared approximately zero.
+- Compare every model to this reference. Random Forest reduces holdout MAE by 1.933 popularity points, about 11.2%.
+- This is a simple baseline, not the claim that popularity is constant across the whole population.
+
+**Notebook check:** The mean-regressor factory is in `7436aa00`; pooled CV metrics are in `c3d4e5f7`; the holdout table is in `d7a8b9c3`.
+
+**Slide-specific study questions:**
+
+- Why include a mean baseline if it does not use the audio features?
+  - **Answer:** It shows whether the candidate models add predictive value beyond a constant estimate.
+- What does the Random Forest improvement over baseline mean?
+  - **Answer:** Its holdout absolute error is 1.933 popularity points lower on average, about an 11.2% reduction; it does not mean 11.2% accuracy.
+
+## Backup Slide C: Ridge Regression — Hector (Q&A reference)
+
+- Ridge is linear regression with L2 regularization; the Phase 6 pipeline standardizes features and uses `alpha=1`.
+- Its pooled OOF CV MAE is 16.722 and R-squared is 0.0287. It was not selected for holdout evaluation.
+- The result is better than the baseline MAE of 17.241, but much weaker than the three tuned finalists.
+- A linear relationship among these ten inputs provides only limited predictive improvement in this comparison.
+
+**Notebook check:** Ridge pipeline is in `7436aa00`; pooled CV metrics are in `c3d4e5f7`.
+
+**Slide-specific study questions:**
+
+- What does Ridge's alpha parameter control?
+  - **Answer:** It controls the strength of the L2 penalty on coefficient size; larger alpha means stronger regularization.
+- Did Ridge receive a final holdout score?
+  - **Answer:** No. Holdout evaluation was limited to the selected finalists and mean baseline.
+
+## Backup Slide D: KNN Regressor — Hector (Q&A reference)
+
+- KNN averages nearby training examples, using standardized features, 15 neighbors, and distance weighting.
+- Phase 6 pooled OOF CV MAE/R-squared are 15.652/0.0641. Tuning selected log duration and retained the 15-neighbor distance-weighted settings; its tuned CV MAE is 15.651.
+- Holdout results are MAE 15.354, RMSE 19.636, and R-squared 0.0906.
+- The mean fold training R-squared of 0.9906 versus OOF R-squared of 0.0641 shows that very close training predictions did not generalize well.
+
+**Notebook check:** KNN factory is in `7436aa00`; CV results in `c3d4e5f7`; tuning in `d7a8b9c1`; holdout in `d7a8b9c3`.
+
+**Slide-specific study questions:**
+
+- What does distance weighting do in this KNN model?
+  - **Answer:** Nearby neighbors contribute more to a prediction than farther neighbors.
+- Why not describe the training R-squared as the model's expected performance?
+  - **Answer:** It is an in-fold training fit; OOF CV and holdout scores better indicate performance on examples not used to fit that fold's model.
+
+## Backup Slide E: Decision Tree Regressor — Hector (Q&A reference)
+
+- A single decision tree with default depth and leaf-size settings and `random_state=42`.
+- Phase 6 pooled OOF CV MAE is 20.884 and R-squared is -0.7285, worse than the mean baseline; no holdout score was reported.
+- Its mean fold training R-squared is 0.9906, which contrasts sharply with the poor OOF result and indicates overfitting.
+- A negative R-squared means its OOF predictions were worse than the mean-prediction reference for this evaluation.
+
+**Notebook check:** Decision Tree factory is in `7436aa00`; pooled CV and training metrics are in `c3d4e5f7`.
+
+**Slide-specific study questions:**
+
+- What does a negative OOF R-squared tell us here?
+  - **Answer:** The tree performed worse than a mean-based prediction on the held-out folds.
+- Why can a tree fit training examples closely yet predict poorly on new examples?
+  - **Answer:** An unrestricted tree can memorize patterns and noise that do not repeat in validation data.
+
+## Backup Slide F: Random Forest Regressor — Vivian (Q&A reference)
+
+- The ensemble uses 100 trees, `max_depth=None`, and `min_samples_leaf=2`; fold-local mutual-information selection chose all ten features.
+- Phase 6 pooled OOF CV MAE/R-squared are 15.347/0.1228. Tuning selected the same tree parameters, all ten features, and raw duration.
+- Holdout results are MAE 15.302, RMSE 19.202, and R-squared 0.1303, the best reported holdout MAE.
+- Compared with the baseline, holdout MAE is lower by 1.933 points (about 11.2%), but R-squared still reflects modest signal.
+
+**Notebook check:** Random Forest factory is in `7436aa00`; CV results in `c3d4e5f7`; tuning in `d7a8b9c1`; holdout in `d7a8b9c3`.
+
+**Slide-specific study questions:**
+
+- Why did the Random Forest feature-selection experiment keep all ten features?
+  - **Answer:** Its development-CV MAE was best with k=10; k=5 and k=8 did not improve it.
+- What is the correct takeaway from its holdout R-squared of 0.1303?
+  - **Answer:** The model has some predictive signal, but most popularity variation remains unexplained.
+
+## Backup Slide G: Polynomial Ridge — Hector (Q&A reference)
+
+- The model expands standardized inputs into degree-2 polynomial terms, then applies Ridge with `alpha=10`.
+- Phase 6 pooled OOF CV MAE is 16.163 and R-squared is 0.0598; it was not evaluated on the holdout.
+- The added squared and pairwise terms improved over the mean baseline but did not beat the tuned finalists.
+- The score is development CV evidence only, not a final generalization result.
+
+**Notebook check:** Polynomial Ridge factory is in `7436aa00`; pooled CV metrics are in `c3d4e5f7`.
+
+**Slide-specific study questions:**
+
+- What extra relationships can degree-2 polynomial features represent?
+  - **Answer:** They add squared terms and pairwise interactions, allowing a linear model to fit some nonlinear patterns.
+- Why is there no holdout metric on this slide?
+  - **Answer:** Only the three CV finalists and baseline were evaluated on the locked holdout.
+
+## Backup Slide H: RBF Support Vector Regression — Hector (Q&A reference)
+
+- The RBF SVR uses `C=10`, `epsilon=2`, `gamma="scale"`, and `max_iter=20,000`; selected tuning used log duration.
+- Phase 6 pooled OOF CV MAE/R-squared are 15.621/0.0709. Tuned development CV MAE is 15.577.
+- Holdout results are MAE 15.537, RMSE 19.741, and R-squared 0.0809.
+- The log-duration/tuning gain was small; SVR beat the baseline on holdout MAE but did not beat Random Forest or KNN there.
+
+**Notebook check:** SVR factory is in `7436aa00`; CV results in `c3d4e5f7`; tuning in `d7a8b9c1`; holdout in `d7a8b9c3`.
+
+**Slide-specific study questions:**
+
+- What does epsilon represent in SVR?
+  - **Answer:** It sets the width of the tolerance tube around the regression function where errors incur no loss.
+- How should we compare its Phase 6 MAE with its tuned CV MAE?
+  - **Answer:** Both are development CV results, but the tuned result uses the selected feature representation and tuning setup; label the phase and setup when citing it.
+
+## Backup Slide I: Small MLP (ReLU) — Hector (Q&A reference)
+
+- This feed-forward network has hidden layers `(64, 32)`, ReLU activation, `alpha=0.0001`, and early stopping.
+- Phase 6 pooled OOF CV MAE is 15.957 and R-squared is 0.0739; no holdout result was reported.
+- It improves on baseline CV MAE but does not outperform the three models selected for tuning.
+- Avoid treating the network's training score as its expected performance; cross-validation is the relevant comparison here.
+
+**Notebook check:** MLP factory and activation setting are in `7436aa00`; pooled CV metrics are in `c3d4e5f7`.
+
+**Slide-specific study questions:**
+
+- What does ReLU do at a hidden unit?
+  - **Answer:** It outputs zero for negative inputs and passes positive inputs through, enabling nonlinear representations.
+- Was the ReLU MLP evaluated on the final holdout?
+  - **Answer:** No. It was not among the three finalists selected for holdout evaluation.
+
+## Backup Slide J: Small MLP (tanh) — Hector (Q&A reference)
+
+- This feed-forward network has hidden layers `(64, 32)`, tanh activation, `alpha=0.0001`, and early stopping.
+- Phase 6 pooled OOF CV MAE is 15.936 and R-squared is 0.0808; no holdout result was reported.
+- It slightly outperforms the ReLU MLP on CV MAE, but both remain behind the tuned finalists.
+- Its score is development CV evidence only; do not infer a holdout ranking from this comparison.
+
+**Notebook check:** MLP factory and activation setting are in `7436aa00`; pooled CV metrics are in `c3d4e5f7`.
+
+**Slide-specific study questions:**
+
+- What distinguishes tanh from ReLU in this comparison?
+  - **Answer:** Tanh maps activations to a bounded range from -1 to 1; ReLU outputs zero for negative inputs and is unbounded for positive inputs.
+- Why does the slightly better CV MAE not establish better holdout performance?
+  - **Answer:** Neither MLP was included in the final holdout evaluation.
+
 ## Professor Q&A Preparation
 
 ### General questions every teammate should prepare for
