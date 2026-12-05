@@ -10,6 +10,8 @@ Predict `track_genre` among the K genres with the highest mean popularity, for K
 
 The complete notebook workflow is saved for K=5, 10, 25, and 50 in `results/genre_topk_sweep/`. The best CV primary model at each K is LinearSVC with combined structured and character-TF-IDF features.
 
+The saved result tables predate the current missing-feature policy and need to be recalculated before being presented as current. The notebook now marks the four-feature all-zero signature and zero duration as missing, then imputes within each training fold.
+
 | K | Clean tracks | Test tracks | Majority baseline | CV macro-F1 | Test accuracy | Test macro-F1 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 5 | 3,397 | 680 | 23.519% | 0.923 | 93.5% | 0.930 |
@@ -32,6 +34,8 @@ K=112 grouped CV is paused at 25/28 experiments. K=114 has no valid run under th
 - Remove model-pool tracks whose IDs have conflicting labels among selected classes; deduplicate same-ID/same-label rows.
 - Preserve track-ID separation between discovery, training, and test; use stratification so all selected labels occur in the test set.
 - Compare audio-only, structured, text-only, and combined features. TF-IDF uses separate track, artist, and album text fields, with word and character n-gram variants.
+- Review missingness, class balance, feature distributions, class-level audio patterns, and IQR outlier flags in the notebook before modeling. Treat IQR flags as candidates for investigation, not automatic grounds for deleting or clipping valid tracks.
+- Mark the four-feature all-zero audio signature and zero duration as missing; median-impute them inside each training fold. Keep IQR-flagged values unless evidence shows a data-quality error.
 - Keep popularity-only and popularity-augmented models as separately labeled diagnostics.
 
 ### Model building, evaluation, and optimization
@@ -61,3 +65,17 @@ K=112 grouped CV is paused at 25/28 experiments. K=114 has no valid run under th
 2. Do not run K=114 as a success-shaped experiment unless every selected class has clean support or the label-cleaning policy is explicitly revised.
 3. Keep the notebook, saved sweep tables, README, and slide claims synchronized after any further run.
 4. Confirm the team's final course submission and presentation status.
+
+## Proposal-instruction cross-check
+
+| Requirement | Status | Evidence or remaining item |
+| --- | --- | --- |
+| Clear project title and exactly five members | Covered | The presentation names the classification task and lists all five group members. |
+| Dataset source, data type, and relevance | Covered | The Kaggle Spotify dataset contains genre labels, audio features, popularity, and text metadata used in the task. |
+| Problem, methods, and preliminary steps | Covered | The question is top-K multiclass genre prediction; the plan documents discovery-fold selection, cleaning, feature sets, and grouped evaluation. |
+| Team leader and task coordination | Unverified | Speaking roles are assigned, but repository documents do not identify a team leader or record leader-assigned project ownership. |
+| Notebook exploration, preprocessing, models, visualizations, and analysis | Covered | The active notebook now saves EDA outputs for missingness, post-cleaning class counts, audio-feature distributions, class-level feature patterns, and IQR screening, alongside its model/evaluation analysis. |
+| 20-minute presentation: introduction, dataset, plan, EDA, preparation, experiments, conclusion | Covered after slide updates | The outline totals 18 minutes plus 2-minute Q&A and includes a discovery-fold popularity chart, preprocessing, ensemble/deep-learning models, results, and an explicit conclusion. |
+| Original submitted proposal and Canvas submission | Unverified | The repository contains the instructions, not the team's submitted half-page proposal PDF or proof of Canvas submission. Confirm the classification pivot and original project title against that proposal and instructor guidance. |
+
+The instructions allow any feasible machine-learning topic; the current genre-classification task fits that scope. This check verifies alignment with the instructions document only, not with the missing submitted proposal itself.

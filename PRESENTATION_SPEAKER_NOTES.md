@@ -30,14 +30,16 @@ This guide matches the top-K genre-classification slides. Each slide section con
 - Is popularity a primary feature?
   - **Answer:** No. It is used to rank candidate labels and is tested only in a separate diagnostic.
 
-## Slide 3: Dataset and Top-K Labels — Adrian
+## Slide 3: Dataset and Top-K Genre Exploration — Adrian
 
 - The source has 114,000 rows and 114 genres, with 1,000 source rows per genre.
+- The Kaggle data is relevant because each example pairs a genre label with track audio features and text metadata.
 - A track-ID-grouped discovery fold ranks the classes; K=5 selected `pop-film`, `k-pop`, `sad`, `chill`, and `grunge`.
+- Discovery-fold mean popularity for those labels is about 58.99, 56.99, 52.34, 51.57, and 50.16, respectively.
 - The discovery fold is separated from the model pool by track ID.
 - Each higher K includes more genres and changes the classification task.
 
-**Notebook check:** Data audit and discovery-fold class selection are in Sections 1-3; exact run metadata is in `results/genre_topk_sweep/metadata.csv`.
+**Notebook check:** Data audit and discovery-fold class selection are in Sections 1-3, cell `f08a71c4`; run metadata is in `results/genre_topk_sweep/metadata.csv`.
 
 **Slide-specific study questions:**
 
@@ -45,6 +47,8 @@ This guide matches the top-K genre-classification slides. Each slide section con
   - **Answer:** Their average popularity was ranked within a separate discovery fold, then the selected labels were frozen for modeling.
 - Which five genres were selected for K=5?
   - **Answer:** `pop-film`, `k-pop`, `sad`, `chill`, and `grunge`.
+- Why is the popularity chart not a model-performance chart?
+  - **Answer:** It is exploratory evidence used for label selection; popularity is excluded from primary model inputs.
 
 ## Slide 4: Cleaning and Split Design — Adrian
 
@@ -158,8 +162,9 @@ This guide matches the top-K genre-classification slides. Each slide section con
 - Why does this not contradict the best overall LinearSVC result?
   - **Answer:** LinearSVC uses combined text and structured features; this slide restricts the comparison to structured features.
 
-## Slide 11: Interpretation, Limits, and Run Status — Vivian
+## Slide 11: Conclusion, Limits, and Run Status — Vivian
 
+- The main conclusion is that combined structured and character-TF-IDF LinearSVC leads the completed K runs, while more classes reduce CV macro-F1.
 - Text can encode artist, album, and naming conventions; strong track-disjoint scores do not establish unseen-artist generalization.
 - K=5 artist-disjoint folds are substantially lower and uneven in size; present that as a separate stress test.
 - K=5/10/25/50 full notebook runs are complete. K=112 is paused at 25/28 CV tasks; K=114 lacks clean support for two labels.

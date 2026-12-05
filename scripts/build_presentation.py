@@ -205,6 +205,31 @@ def figure_bytes(cells, cell_id):
     raise ValueError(f"Notebook cell {cell_id!r} has no saved PNG figure.")
 
 
+def topk_popularity_values(cells, cell_id):
+    cell_id = cell_id.partition("#")[0]
+    cell = cells.get(cell_id)
+    if cell is None:
+        raise ValueError(f"Notebook cell {cell_id!r} was not found.")
+
+    for output in cell.get("outputs", []):
+        text = output.get("data", {}).get("text/plain")
+        if isinstance(text, list):
+            text = "".join(text)
+        if not text or "mean" not in text or "count" not in text:
+            continue
+        rankings = []
+        for line in text.splitlines():
+            match = re.fullmatch(r"\s*([^\s]+)\s+(-?\d+(?:\.\d+)?)\s+\d+\s*", line)
+            if match:
+                rankings.append((match.group(1), float(match.group(2))))
+        if rankings:
+            return sorted(rankings, key=lambda ranking: ranking[1], reverse=True)
+
+    raise ValueError(
+        f"Notebook cell {cell_id!r} has no saved genre mean/count table."
+    )
+
+
 def add_text(slide, x, y, w, h, text, size=18, color=INK, bold=False,
              align=PP_ALIGN.LEFT, valign=MSO_ANCHOR.TOP):
     shape = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
@@ -427,34 +452,33 @@ def add_feature_panel(slide):
         add_text(slide, x + 0.50, row_y + 0.25, w - 0.78, 0.40, detail, size=12, color=INK)
 
 
-def add_topk_panel(slide):
+def add_topk_panel(slide, rankings):
     x, y, w, h = 7.05, 1.38, 5.70, 5.05
     add_panel(slide, x, y, w, h)
-    add_text(slide, x + 0.24, y + 0.20, w - 0.48, 0.36, "LABEL SET SIZE", size=17, color=NAVY, bold=True)
-    cards = [("5", "genres"), ("10", "genres"), ("25", "genres"), ("50", "genres")]
-    card_w = (w - 0.64) / 4
-    for index, (k, label) in enumerate(cards):
-        card_x = x + 0.24 + index * (card_w + 0.04)
-        card = slide.shapes.add_shape(
-            MSO_SHAPE.ROUNDED_RECTANGLE, Inches(card_x), Inches(y + 0.82),
-            Inches(card_w), Inches(0.94),
+    add_text(slide, x + 0.24, y + 0.20, w - 0.48, 0.36, "DISCOVERY-FOLD MEAN POPULARITY", size=16, color=NAVY, bold=True)
+    add_text(slide, x + 0.24, y + 0.62, w - 0.48, 0.34, "K=5 selected labels · popularity is not a model input", size=10, color=MUTED)
+    label_x = x + 0.24
+    bar_x = x + 1.52
+    bar_w = w - 2.44
+    for index, (label, score) in enumerate(rankings):
+        row_y = y + 1.17 + index * 0.61
+        add_text(slide, label_x, row_y, 1.18, 0.28, label, size=11, color=INK, bold=True)
+        background = slide.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE, Inches(bar_x), Inches(row_y + 0.03),
+            Inches(bar_w), Inches(0.22),
         )
-        card.fill.solid()
-        card.fill.fore_color.rgb = RGBColor(233, 245, 244)
-        card.line.fill.background()
-        add_text(slide, card_x, y + 0.94, card_w, 0.40, k, size=24, color=TEAL, bold=True, align=PP_ALIGN.CENTER)
-        add_text(slide, card_x, y + 1.34, card_w, 0.22, label, size=9, color=MUTED, align=PP_ALIGN.CENTER)
-    add_text(slide, x + 0.24, y + 2.10, w - 0.48, 0.28, "K=5 example labels", size=12, color=NAVY, bold=True)
-    genre_labels = ("pop-film", "k-pop", "sad", "chill", "grunge")
-    for index, label in enumerate(genre_labels):
-        chip_x = x + 0.24 + (index % 2) * 2.62
-        chip_y = y + 2.55 + (index // 2) * 0.58
-        add_text(slide, chip_x, chip_y, 2.40, 0.35, label, size=13, color=INK, bold=True)
-    add_text(
-        slide, x + 0.24, y + 4.45, w - 0.48, 0.36,
-        "Genres are ranked on a separate discovery fold.",
-        size=11, color=MUTED,
-    )
+        background.fill.solid()
+        background.fill.fore_color.rgb = RGBColor(232, 238, 242)
+        background.line.fill.background()
+        foreground = slide.shapes.add_shape(
+            MSO_SHAPE.ROUNDED_RECTANGLE, Inches(bar_x), Inches(row_y + 0.03),
+            Inches(bar_w * score / 60), Inches(0.22),
+        )
+        foreground.fill.solid()
+        foreground.fill.fore_color.rgb = TEAL
+        foreground.line.fill.background()
+        add_text(slide, x + w - 0.82, row_y, 0.58, 0.28, f"{score:.1f}", size=10, color=NAVY, bold=True, align=PP_ALIGN.RIGHT)
+    add_text(slide, x + 0.24, y + 4.45, w - 0.48, 0.34, "Complete comparisons: K=5  |  10  |  25  |  50", size=11, color=MUTED)
 
 
 def add_evaluation_panel(slide):
@@ -583,7 +607,9 @@ def add_content_slide(prs, item, cells, model_cv_series, artist_gap_metrics):
 
     if item.key == "Slide 3":
         add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
-        add_topk_panel(slide)
+        if not item.figure_cell:
+            raise ValueError("Slide 3 needs a **Figure cell:** reference.")
+        add_topk_panel(slide, topk_popularity_values(cells, item.figure_cell))
     elif item.key == "Slide 5":
         add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
         add_feature_panel(slide)

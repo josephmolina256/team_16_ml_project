@@ -38,6 +38,13 @@ def tables_from_cell(cell):
     return tables
 
 
+def cell_by_id(notebook, cell_id):
+    matches = [cell for cell in notebook.cells if cell.get("id") == cell_id]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one notebook cell with id {cell_id!r}, found {len(matches)}.")
+    return matches[0]
+
+
 def stream_text_from_cell(cell):
     return "\n".join(
         "".join(output.get("text", []))
@@ -48,7 +55,7 @@ def stream_text_from_cell(cell):
 
 def notebook_for_k(k):
     notebook = nbformat.read(NOTEBOOK_PATH, as_version=4)
-    config_cell = notebook.cells[2]
+    config_cell = cell_by_id(notebook, "db5f0b66")
     source, replacements = re.subn(
         r"(?m)^TOP_K\s*=\s*\d+\s*$",
         f"TOP_K = {k}",
@@ -119,10 +126,10 @@ def execute_k(k):
         write_progress(progress)
         raise
 
-    cv_tables = tables_from_cell(notebook.cells[12])
-    tuning_tables = tables_from_cell(notebook.cells[14])
-    test_tables = tables_from_cell(notebook.cells[16])
-    artist_tables = tables_from_cell(notebook.cells[19])
+    cv_tables = tables_from_cell(cell_by_id(notebook, "fa637f93"))
+    tuning_tables = tables_from_cell(cell_by_id(notebook, "bf9e5a76"))
+    test_tables = tables_from_cell(cell_by_id(notebook, "cd706ab8"))
+    artist_tables = tables_from_cell(cell_by_id(notebook, "124b2f92"))
     if not cv_tables or not tuning_tables or not test_tables or not artist_tables:
         raise RuntimeError(f"K={k}: expected result tables were not produced.")
 
@@ -133,7 +140,7 @@ def execute_k(k):
     for frame in (cv, tuning, test, artist):
         frame.insert(0, "k", k)
 
-    metadata_text = stream_text_from_cell(notebook.cells[6])
+    metadata_text = stream_text_from_cell(cell_by_id(notebook, "f08a71c4"))
     selected_match = re.search(r"Selected genres:\s*(\[[^\r\n]+\])", metadata_text)
     clean_match = re.search(r"Clean unique tracks: model pool=([^;]+); train=([^;]+); test=([^\r\n]+)", metadata_text)
     baseline_match = re.search(r"Training majority baseline: ([^;]+)", metadata_text)

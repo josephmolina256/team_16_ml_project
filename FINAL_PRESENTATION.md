@@ -28,17 +28,19 @@ This Markdown file is the source for visible PowerPoint slide text and tables. T
 **Visual:** Show K=5 → 10 → 25 → 50 as increasing task difficulty. \
 **Source:** `spotify_genre_classification_deprecated.ipynb`, Sections 1-3
 
-## Slide 3: Dataset and Top-K Labels (1:30)
+## Slide 3: Dataset and Top-K Genre Exploration (1:30)
 
-- Source: 114,000 Spotify tracks, 22 columns, and 114 source genre labels.
+- Source: Kaggle Spotify Tracks Dataset; 114,000 tracks, 22 columns, and 114 source genre labels.
+- Each source genre has 1,000 raw rows, and the dataset includes the genre, popularity, audio, metadata, and text used by this question.
 - A track-ID-grouped discovery fold ranks genres by mean popularity; the top K supported labels are frozen for each run.
 - For K=5, the selected labels were `pop-film`, `k-pop`, `sad`, `chill`, and `grunge`.
-- Popularity determines which labels are included, but it is not an input to the primary audio/text classifiers.
+- The chart shows K=5 discovery-fold mean popularity; popularity determines label inclusion but is not a primary model input.
 
 **Speaker:** Adrian Pelaez \
-**Visual:** Flow from discovery-fold ranking to selected K labels to genre prediction. \
-**Statistics:** The full dataset has 1,000 raw rows per genre before track-ID conflict cleaning. \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Sections 1-3; `results/genre_topk_sweep/metadata.csv`
+**Visual:** Discovery-fold mean popularity ranking for the five selected K=5 genres. \
+**Statistics:** Means are from the discovery fold, not the full dataset. \
+**Figure cell:** `f08a71c4` \
+**Source:** `results/genre_topk_sweep/metadata.csv`
 
 ## Slide 4: Cleaning and Split Design (1:30)
 
@@ -138,9 +140,10 @@ This Markdown file is the source for visible PowerPoint slide text and tables. T
 **Speaker:** Hector Borjas \
 **Source:** `results/genre_topk_sweep/cv.csv`
 
-## Slide 11: Interpretation, Limits, and Run Status (2:00)
+## Slide 11: Conclusion, Limits, and Run Status (2:00)
 
-- Character-TF-IDF features are strong, but can learn artist, album, and naming conventions as well as genre clues.
+- Conclusion: combined structured and character-TF-IDF LinearSVC leads the completed K runs, with CV macro-F1 from 0.923 (K=5) to 0.789 (K=50).
+- Character-TF-IDF features can learn artist, album, and naming conventions as well as genre clues.
 - For K=5, artist-disjoint folds scored substantially below the track-disjoint test; the fold sizes were uneven. Do not claim unseen-artist generalization.
 - The K=5, 10, 25, and 50 notebook workflows are complete. K=112 is paused at 25/28 CV tasks.
 - K=114 is unsupported under the current strict cleanup because `singer-songwriter` and `songwriter` have no clean model-pool support.

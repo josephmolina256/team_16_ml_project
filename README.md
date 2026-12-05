@@ -10,6 +10,8 @@ The active notebook is `spotify_genre_classification_deprecated.ipynb` (legacy f
 
 The complete notebook workflow has finished for K=5, 10, 25, and 50. The best development-CV primary result at each K was LinearSVC with combined structured and character-TF-IDF features. Test scores are exploratory and should not be used to select K; each K has a different cleaned, stratified test split.
 
+**Recalculation pending:** the notebook now treats an all-zero `danceability`/`speechiness`/`tempo`/`valence` signature and zero duration as missing, then imputes within training folds. The table below reflects the previous preprocessing version until K=5/10/25/50 are rerun.
+
 | K genres | Clean tracks | Test tracks | Majority baseline | Best CV macro-F1 | Test accuracy | Test macro-F1 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 5 | 3,397 | 680 | 23.519% | 0.923 | 93.5% | 0.930 |
@@ -22,6 +24,8 @@ These are not results for the full 114-genre task. K=112 grouped-CV is paused at
 ## Data and evaluation
 
 The [Kaggle Spotify Tracks Dataset](https://www.kaggle.com/datasets/yashdev01/spotify-tracks-dataset/data) contains 114,000 rows, 22 columns, and 114 source genre labels. The class ranking is calculated on a separate track-ID-grouped discovery fold. In the model pool, tracks with conflicting selected-genre labels are removed and repeated same-label track IDs are collapsed to one example. A stratified 80/20 split follows cleaning, and five-fold `StratifiedGroupKFold` is used for model comparisons.
+
+Text nulls become empty strings. Rows with the four-feature all-zero audio signature and zero-duration values are marked missing; numeric median imputation is fitted inside each CV pipeline. IQR screening is used to investigate possible outliers, not to automatically clip valid audio-feature extremes.
 
 Macro-F1 is the primary comparison metric; accuracy, balanced accuracy, weighted F1, and per-class results provide additional context. The same dataset has been examined in earlier iterations, so results are exploratory rather than an untouched external benchmark. A track-disjoint split can include familiar artists: for K=5, the artist-disjoint diagnostic was substantially lower and had uneven folds. Do not claim generalization to unseen artists from the main test score.
 
