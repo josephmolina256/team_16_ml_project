@@ -54,10 +54,10 @@ K=112 grouped CV is paused at 25/28 experiments. K=114 has no valid run under th
 
 ### Reproducibility and presentation
 
-- `spotify_genre_classification_deprecated.ipynb` is the active parameterized notebook despite its legacy filename.
+- `spotify_genre_classification.ipynb` is the active parameterized classification notebook.
 - `scripts/run_genre_topk_sweep.py` runs the full notebook for K values and saves per-cell progress plus summary CSVs. Use `--status` and `--resume` for recovery.
 - `FINAL_PRESENTATION.md` is the visible slide source, `PRESENTATION_SPEAKER_NOTES.md` is the matching study guide, and `FINAL_PRESENTATION.pptx` is generated from them.
-- Presentation coverage: 12 timed slides, one top-K summary backup, and one model-specific backup for each of the ten registered classifiers.
+- Presentation coverage: 28 timed slides, including one results slide for each of the ten registered classifiers, plus one top-K summary backup.
 
 ## Remaining work
 
@@ -75,7 +75,7 @@ K=112 grouped CV is paused at 25/28 experiments. K=114 has no valid run under th
 | Problem, methods, and preliminary steps | Covered | The question is top-K multiclass genre prediction; the plan documents discovery-fold selection, cleaning, feature sets, and grouped evaluation. |
 | Team leader and task coordination | Unverified | Speaking roles are assigned, but repository documents do not identify a team leader or record leader-assigned project ownership. |
 | Notebook exploration, preprocessing, models, visualizations, and analysis | Covered | The active notebook now saves EDA outputs for missingness, post-cleaning class counts, audio-feature distributions, class-level feature patterns, and IQR screening, alongside its model/evaluation analysis. |
-| 20-minute presentation: introduction, dataset, plan, EDA, preparation, experiments, conclusion | Covered after slide updates | The outline totals 18 minutes plus 2-minute Q&A and includes a discovery-fold popularity chart, preprocessing, ensemble/deep-learning models, results, and an explicit conclusion. |
+| 20-minute presentation: introduction, dataset, plan, EDA, preparation, experiments, conclusion | Covered after slide updates | The 28 timed slides total 18 minutes plus 2-minute Q&A; prose and supporting visuals are separated, with one results slide per model. |
 | Original submitted proposal and Canvas submission | Unverified | The repository contains the instructions, not the team's submitted half-page proposal PDF or proof of Canvas submission. Confirm the classification pivot and original project title against that proposal and instructor guidance. |
 
 The instructions allow any feasible machine-learning topic; the current genre-classification task fits that scope. This check verifies alignment with the instructions document only, not with the missing submitted proposal itself.

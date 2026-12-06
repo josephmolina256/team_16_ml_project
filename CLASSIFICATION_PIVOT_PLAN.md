@@ -155,8 +155,8 @@ and hide arbitrary estimator errors.
 
 ## Notebook structure and collaboration
 
-Keep the legacy filename `spotify_genre_classification_deprecated.ipynb` as
-the active parameterized classification notebook. Keep its sections
+Use `spotify_genre_classification.ipynb` as the active parameterized
+classification notebook. Keep its sections
 independent: configuration/data audit; target and
 duplicate policy; grouped split; feature-set builders; model registry;
 baseline/CV comparison; tuning; single final evaluation; error analysis and

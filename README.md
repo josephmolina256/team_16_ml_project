@@ -4,7 +4,7 @@
 
 The active task is **multiclass genre classification**. For each requested K, the workflow selects the K genres with the highest mean popularity in a discovery fold, then predicts `track_genre` using audio, structured, and text features. Popularity helps choose the label set; it is excluded from the primary model inputs and appears only in a clearly separated diagnostic.
 
-The active notebook is `spotify_genre_classification_deprecated.ipynb` (legacy filename). It exposes `TOP_K` and the full workflow is repeated by `scripts/run_genre_topk_sweep.py`.
+The active notebook is `spotify_genre_classification.ipynb`. It exposes `TOP_K` and the full workflow is repeated by `scripts/run_genre_topk_sweep.py`.
 
 ## Results so far
 
@@ -45,7 +45,7 @@ conda activate spotify-ml
 pip install -r requirements.txt
 ```
 
-In VS Code, open `spotify_genre_classification_deprecated.ipynb`, choose the `spotify-ml` kernel, set `TOP_K`, and run all cells. For the repeatable sweep and saved progress:
+In VS Code, open `spotify_genre_classification.ipynb`, choose the `spotify-ml` kernel, set `TOP_K`, and run all cells. For the repeatable sweep and saved progress:
 
 ```bash
 python scripts/run_genre_topk_sweep.py --status
@@ -64,7 +64,7 @@ python scripts/build_presentation.py
 
 | Path | Purpose |
 | --- | --- |
-| `spotify_genre_classification_deprecated.ipynb` | Active, parameterized classification notebook |
+| `spotify_genre_classification.ipynb` | Active, parameterized classification notebook |
 | `scripts/run_genre_topk_sweep.py` | Full-notebook K sweep, progress, and resumability |
 | `results/genre_topk_sweep/` | Per-K CV, tuning, test, artist diagnostic, and progress tables |
 | `FINAL_PRESENTATION.md` | Classification slide outline and visible-text source |
@@ -81,4 +81,4 @@ The active notebook documents the data matrix, target and task definition, EDA, 
 
 ## Presentation handoff
 
-The 20-minute outline allocates 18 minutes to the talk and 2 minutes to Q&A. All five group members have speaking roles, and the deck includes one untimed model reference slide for each of the ten registered classifiers. Confirm the team's final submission/presentation status before reusing the dated material.
+The 20-minute outline allocates 18 minutes to the talk and 2 minutes to Q&A. All five group members have speaking roles, and the timed deck includes one results slide for each of the ten registered classifiers, plus one top-K summary backup. Confirm the team's final submission/presentation status before reusing the dated material.

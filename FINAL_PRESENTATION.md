@@ -4,7 +4,7 @@
 **Presentation:** 20 minutes; 18 minutes of talk plus 2 minutes for Q&A \
 **Group:** Joseph Molina, Dale Bittner, Adrian Pelaez, Vivian Rincon Dib, and Hector Borjas
 
-This Markdown file is the source for visible PowerPoint slide text and tables. The builder reads speaker notes from `PRESENTATION_SPEAKER_NOTES.md`.
+This Markdown file is the visible slide source. The builder reads speaker notes from `PRESENTATION_SPEAKER_NOTES.md` and model metrics from the saved CV results and cache.
 
 ## Slide 1: Title (0:30)
 
@@ -13,154 +13,260 @@ This Markdown file is the source for visible PowerPoint slide text and tables. T
 - Joseph Molina, Dale Bittner, Adrian Pelaez, Vivian Rincon Dib, and Hector Borjas
 
 **Speaker:** Joseph Molina \
-**Visual:** Project title and team names. \
-**Source:** None required
+**Visual:** Project title and team names.
 
-## Slide 2: Research Question and Task (1:30)
+## Slide 2: Introduction (0:30)
 
-- Research question: how accurately can we predict a track's genre among the K most popular genres?
-- This is supervised multiclass classification with `track_genre` as the target.
-- We evaluated K=5, 10, 25, and 50; each value defines a different classification task.
-- Genre labels are ranked by mean popularity in a separate discovery fold. Popularity is excluded from the primary predictors.
-- This is not the full 114-class task; do not compare these scores directly with the earlier all-genre KNN experiment.
+- Spotify listeners use genres to browse and discover music in a large catalog.
+- Genre is subjective, but tracks have audio, metadata, and text signals that can help estimate a label.
+- We train a supervised multiclass classifier to predict `track_genre`, not popularity.
 
 **Speaker:** Joseph Molina \
-**Visual:** Show K=5 → 10 → 25 → 50 as increasing task difficulty. \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Sections 1-3
 
-## Slide 3: Dataset and Top-K Genre Exploration (1:30)
+## Slide 3: How the Classification Task Works (0:25)
 
-- Source: Kaggle Spotify Tracks Dataset; 114,000 tracks, 22 columns, and 114 source genre labels.
-- Each source genre has 1,000 raw rows, and the dataset includes the genre, popularity, audio, metadata, and text used by this question.
-- A track-ID-grouped discovery fold ranks genres by mean popularity; the top K supported labels are frozen for each run.
-- For K=5, the selected labels were `pop-film`, `k-pop`, `sad`, `chill`, and `grunge`.
-- The chart shows K=5 discovery-fold mean popularity; popularity determines label inclusion but is not a primary model input.
+- The model combines track information and returns one genre from the selected label set.
+
+**Speaker:** Joseph Molina \
+**Visual:** Three input groups lead to a classifier, which predicts one of the selected genre labels.
+
+## Slide 4: Dataset Overview (0:30)
+
+- Kaggle Spotify Tracks Dataset: 114,000 rows, 22 source columns, 114 genre labels, and 1,000 raw rows per genre.
+- Features include ten audio measurements, explicitness/key/mode/time-signature metadata, popularity, and track/artist/album text; `track_id` is for grouping, not prediction.
+- The target is `track_genre`. A separate track-ID-grouped discovery fold ranks labels by mean popularity; popularity is excluded from primary predictors.
 
 **Speaker:** Adrian Pelaez \
-**Visual:** Discovery-fold mean popularity ranking for the five selected K=5 genres. \
-**Statistics:** Means are from the discovery fold, not the full dataset. \
+**Source:** `spotify_genre_classification.ipynb`, Sections 2-3
+
+## Slide 5: Discovery-Fold Label Selection (0:25)
+
+- For K=5, the selected genres are `pop-film`, `k-pop`, `sad`, `chill`, and `grunge`.
+
+**Speaker:** Adrian Pelaez \
+**Visual:** Discovery-fold mean popularity ranks candidate labels; these bars are not classifier performance.
 **Figure cell:** `f08a71c4` \
-**Source:** `results/genre_topk_sweep/metadata.csv`
+**Source:** `spotify_genre_classification.ipynb`, Section 3
 
-## Slide 4: Cleaning and Split Design (1:30)
+## Slide 6: EDA Findings (0:30)
 
-| K | Clean unique tracks | Train | Test | Majority baseline |
-| ---: | ---: | ---: | ---: | ---: |
-| 5 | 3,397 | 2,717 | 680 | 23.519% |
-| 10 | 6,594 | 5,275 | 1,319 | 12.133% |
-| 25 | 16,929 | 13,543 | 3,386 | 4.726% |
-| 50 | 26,625 | 21,300 | 5,325 | 3.005% |
-
-**Speaker:** Adrian Pelaez \
-**Statistics:** Conflicting selected-genre labels are removed and same-label repeated track IDs are collapsed before the stratified 80/20 split. \
-**Source:** `results/genre_topk_sweep/metadata.csv`
-
-## Slide 5: Feature Engineering (1:30)
-
-- Audio: the ten Spotify audio features, with raw and log-duration variants.
-- Structured: audio plus `explicit`, `key`, `mode`, and `time_signature`.
-- Text: separate and combined TF-IDF representations of track name, artists, and album name; both word and character n-grams are tested.
-- Combined structured and character-TF-IDF features produced the strongest primary LinearSVC results.
-- Popularity-only and popularity-augmented models are diagnostics, not primary audio/text results.
+- K=5 training counts range from 464 to 639 per genre; the majority baseline is 23.5% versus 20% for uniform guessing.
+- Training audio medians include 213,264 ms duration and 119.9 BPM; feature ranges and scales vary widely.
+- IQR flags are highest for instrumentalness (20.8%) and speechiness (10.8%), which can reflect valid zero-heavy or stylized tracks; extremes are reviewed, not automatically clipped.
+- Text fields each have one missing value; zero duration and the four-feature all-zero signature are also treated as missing.
 
 **Speaker:** Dale Bittner \
-**Visual:** Feature blocks flowing into the classifiers; distinguish primary inputs from the popularity diagnostic. \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Sections 4-5
+**Source:** `spotify_genre_classification.ipynb`, Section 4 EDA
 
-## Slide 6: Evaluation and Metrics (1:30)
+## Slide 7: EDA Visuals (0:30)
 
-- Five-fold `StratifiedGroupKFold` compares models on development data, grouping by track ID.
-- Macro-F1 is the primary selection metric so each genre contributes to the score; accuracy, balanced accuracy, and weighted F1 add context.
-- The reported test split is stratified after cleaning, and every selected class is represented.
-- Each K has a different cleaned pool and test set. Repeated test comparisons are exploratory and must not be used to select K.
-- Track-disjoint evaluation can still include artists seen in training; artist-disjoint results are a separate, harder diagnostic.
+- Audio distributions and standardized genre profiles motivate comparing audio, metadata, and text as distinct feature groups.
+
+**Speaker:** Dale Bittner \
+**Visual:** Training audio-feature histograms and standardized feature profiles by genre. The class patterns are exploratory, not proof that audio alone identifies genre. \
+**Figure cell:** `eda-rubric-code#3` \
+**Source:** `spotify_genre_classification.ipynb`, Section 4 EDA
+
+## Slide 8: Audio-Feature Relationships (0:30)
+
+- Spearman correlations show energy and loudness move together (rho=0.78); energy and acousticness are inversely associated (rho=-0.69).
+- These are training-only associations, not causal effects. We compare feature sets rather than dropping features from correlation alone.
+
+**Speaker:** Dale Bittner \
+**Visual:** Pairwise Spearman correlation heatmap for the ten audio features. \
+**Figure cell:** `eda-rubric-code#4` \
+**Source:** `spotify_genre_classification.ipynb`, Section 4 EDA
+
+## Slide 9: Project Plan (0:25)
+
+- Clean ambiguous/repeated track IDs, then make a stratified train/test split.
+- Compare KNN and Decision Tree (neighbors and interpretable splits), Logistic Regression and SVMs (linear boundaries), Random Forest/Extra Trees/boosting (ensembles), MLP (deep learning), and a majority baseline.
+- Use track-grouped CV, tune finalists, evaluate class-level errors, and check artist-disjoint generalization separately.
 
 **Speaker:** Adrian Pelaez \
-**Visual:** Discovery fold → grouped development CV → per-K stratified test evaluation. \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Sections 3, 6, and 7
 
-## Slide 7: Classifier Lineup (1:30)
+## Slide 10: Project Workflow (0:25)
 
-- Required core: KNN, Decision Tree, Logistic Regression, and Random Forest.
-- Additional models: Dummy majority, Extra Trees, RBF SVC, LinearSVC, MLP, and HistGradientBoosting.
-- The structured models provide broad comparisons; sparse text features are tested with Logistic Regression and LinearSVC.
-- Model and feature-set results are reported separately so a strong text model is not mistaken for an audio-only result.
+- Follow the planned sequence from label selection through final evaluation.
 
+**Speaker:** Adrian Pelaez \
+**Visual:** Discovery fold -> clean and split -> compare models -> tune finalists -> test and analyze.
+
+## Slide 11: Data Preprocessing and Features (0:40)
+
+- Text nulls become empty strings; sentinel all-zero audio patterns and zero duration become missing, then numeric medians are learned inside each CV training fold.
+- Numeric features are scaled; explicitness, key, mode, and time signature are imputed and one-hot encoded; track, artist, and album text use word or character TF-IDF.
+- Drop index artifacts and exclude `track_id` from predictors. Popularity-only and popularity-augmented experiments remain separate diagnostics.
+- Compare audio, structured, text, and combined features; the leading saved feature family combines structured data and character n-grams.
+
+**Speaker:** Dale Bittner \
+**Source:** `spotify_genre_classification.ipynb`, Sections 3-5
+
+## Slide 12: Feature Pipeline (0:40)
+
+- Each transformation is fitted inside the training fold; primary predictors combine audio, structured metadata, and text.
+
+**Speaker:** Dale Bittner \
+**Visual:** Separate input blocks flow through imputation, scaling, one-hot encoding, and TF-IDF before reaching the classifier.
+
+## Slide 13: Evaluation Plan (0:25)
+
+- Five-fold `StratifiedGroupKFold` groups by track ID; macro-F1 is the selection metric because every genre should contribute equally.
+- Saved summaries report accuracy, balanced accuracy (equal to macro recall in this single-label task), macro/weighted F1, fold variation, and train-versus-validation macro-F1. Macro precision is not retained consistently across K.
+- This is multiclass classification, so binary ROC/AUC is not applicable; class-score probabilities were not saved consistently for all CV runs.
+
+**Speaker:** Adrian Pelaez \
+
+## Slide 14: Evaluation Flow (0:25)
+
+- Keep discovery, grouped model comparison, tuning, and test evaluation distinct.
+
+**Speaker:** Adrian Pelaez \
+**Visual:** Discovery fold -> five-fold grouped CV -> finalist tuning -> per-K test evaluation.
+
+## Slide 15: Dummy Majority Classifier (0:40)
+
+- Baseline: always predict the most common training genre.
+- Read the table as grouped-CV metrics by K; the K=5 confusion matrix is pooled out-of-fold prediction evidence.
+- Compare training and validation macro-F1 to check whether a model is learning beyond the baseline.
+
+**Model:** Dummy majority \
+**Speaker:** Joseph Molina \
+**Source:** `results/genre_topk_sweep/cv.csv` and `cv_cache_v1/k_5`
+
+## Slide 16: K-Nearest Neighbors (0:40)
+
+- KNN assigns the label of nearby examples using scaled audio or structured features.
+- Neighbor count, distance weighting, and Minkowski distance power are defined as search parameters; no randomized tuning result is saved for KNN.
+- Compare training and validation scores in the table and inspect the K=5 out-of-fold confusion matrix for class-specific errors.
+
+**Model:** KNN \
 **Speaker:** Hector Borjas \
-**Visual:** Classifier families grouped by baseline, linear, neighbor/tree, kernel, and neural methods. \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Section 5; `results/genre_topk_sweep/cv.csv`
+**Source:** `results/genre_topk_sweep/cv.csv` and `cv_cache_v1/k_5`
 
-## Slide 8: Best Primary Cross-Validation Results (2:30)
+## Slide 17: Decision Tree (0:40)
 
-| K | Majority baseline | Best CV model and features | CV accuracy | CV macro-F1 |
-| ---: | ---: | --- | ---: | ---: |
-| 5 | 23.519% | LinearSVC, combined character TF-IDF | 92.9% | 0.923 |
-| 10 | 12.133% | LinearSVC, combined character TF-IDF | 88.6% | 0.876 |
-| 25 | 4.726% | LinearSVC, combined character TF-IDF | 85.5% | 0.852 |
-| 50 | 3.005% | LinearSVC, combined character TF-IDF | 80.8% | 0.789 |
+- A single tree provides a nonlinear structured-feature comparison.
+- The registry defines depth, minimum leaf size, and class-weight settings; no randomized tuning result is saved for this model.
+- The training-to-validation macro-F1 gap and K=5 out-of-fold confusion matrix show where fit and class errors differ.
 
-- These are development CV results; macro-F1 is the selection metric.
-- Across K, more labels make the task harder, though the tasks and label sets differ.
+**Model:** Decision Tree \
+**Speaker:** Hector Borjas \
+**Source:** `results/genre_topk_sweep/cv.csv` and `cv_cache_v1/k_5`
+
+## Slide 18: Logistic Regression (0:40)
+
+- Multinomial Logistic Regression is evaluated on audio, structured, text, and combined features.
+- The registry defines regularization settings; saved randomized tuning was for LinearSVC primary finalists and the popularity-assisted diagnostic, not the primary Logistic Regression rows shown here.
+- Compare training/validation scores and K=5 out-of-fold class errors.
+
+**Model:** Logistic Regression \
+**Speaker:** Hector Borjas \
+**Source:** `results/genre_topk_sweep/cv.csv` and `cv_cache_v1/k_5`
+
+## Slide 19: Random Forest (0:40)
+
+- Random Forest combines many randomized decision trees on structured inputs.
+- Tree count, depth, leaf size, and feature sampling are defined in the registry; no randomized tuning result is saved for this model.
+- Use training-versus-validation macro-F1 and the K=5 out-of-fold confusion matrix to discuss fit and class-level mistakes.
+
+**Model:** Random Forest \
+**Speaker:** Vivian Rincon Dib \
+**Source:** `results/genre_topk_sweep/cv.csv` and `cv_cache_v1/k_5`
+
+## Slide 20: Extra Trees (0:40)
+
+- Extra Trees adds randomized split thresholds across an ensemble of structured-feature trees.
+- Tree count, depth, and minimum leaf size are defined as search settings; no randomized tuning result is saved for this model.
+- Compare the K-by-K metrics and K=5 out-of-fold confusion matrix with the Random Forest slide.
+
+**Model:** Extra Trees \
+**Speaker:** Hector Borjas \
+**Source:** `results/genre_topk_sweep/cv.csv` and `cv_cache_v1/k_5`
+
+## Slide 21: Histogram Gradient Boosting (0:40)
+
+- Histogram Gradient Boosting builds trees sequentially to correct earlier errors; this workflow uses structured features.
+- Iterations, learning rate, and leaf count are defined as search settings; no randomized tuning result is saved for this model.
+- The train/validation metrics and K=5 out-of-fold confusion matrix show the model's fit and class-level errors.
+
+**Model:** HistGradientBoosting \
+**Speaker:** Hector Borjas \
+**Source:** `results/genre_topk_sweep/cv.csv` and `cv_cache_v1/k_5`
+
+## Slide 22: RBF Support Vector Classifier (0:40)
+
+- RBF SVC models nonlinear boundaries over scaled structured features.
+- C and gamma are defined as search settings; no randomized tuning result is saved for this model.
+- The table reports hard-label metrics; no consistent probability scores or ROC/AUC values are saved for CV comparison.
+
+**Model:** RBF SVC \
+**Speaker:** Hector Borjas \
+**Source:** `results/genre_topk_sweep/cv.csv` and `cv_cache_v1/k_5`
+
+## Slide 23: Linear Support Vector Classifier (0:40)
+
+- LinearSVC is evaluated on text-only and combined structured/text features; character n-grams can capture stylized names.
+- The registry tunes C, class weighting, and TF-IDF settings; this model appears among the saved randomized-search finalists.
+- Its train/validation gap and K=5 out-of-fold confusion matrix help qualify strong scores, especially given artist identity in text.
+
+**Model:** LinearSVC \
+**Speaker:** Vivian Rincon Dib \
+**Source:** `results/genre_topk_sweep/cv.csv`, `tuning.csv`, and `cv_cache_v1/k_5`
+
+## Slide 24: Multilayer Perceptron (0:40)
+
+- MLP is the deep-learning classifier in this comparison, using structured inputs and early stopping.
+- Hidden-layer shape and regularization are defined as search settings; no randomized search result is saved for this model.
+- Compare training and validation macro-F1 and inspect its K=5 out-of-fold confusion matrix for fit and class-specific errors.
+
+**Model:** MLP \
+**Speaker:** Hector Borjas \
+**Source:** `results/genre_topk_sweep/cv.csv` and `cv_cache_v1/k_5`
+
+## Slide 25: Finalist Test Results (1:20)
+
+| K | Test accuracy | Balanced accuracy | Macro precision | Macro recall | Macro-F1 | Weighted F1 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 | 93.5% | 92.9% | 93.2% | 92.9% | 0.930 | 93.4% |
+| 10 | 90.8% | 89.9% | 90.1% | 89.9% | 0.899 | 90.7% |
+| 25 | 89.0% | 88.8% | 89.2% | 88.8% | 0.889 | 89.0% |
+| 50 | 83.2% | 80.6% | 83.0% | 80.6% | 0.814 | 83.0% |
+
+- Each row is the selected LinearSVC with combined structured and character-TF-IDF features; test sets differ by K.
+- Per-K test comparisons are exploratory and are not used to choose K.
+- Saved test scores predate the current missing-value policy and require sweep recalculation before final submission.
 
 **Speaker:** Vivian Rincon Dib \
-**Statistics:** Five grouped folds; the table reports mean CV values. \
-**Source:** `results/genre_topk_sweep/cv.csv`
-
-## Slide 9: Test Results Across K (2:00)
-
-| K | Test tracks | Accuracy | Balanced accuracy | Macro-F1 |
-| ---: | ---: | ---: | ---: | ---: |
-| 5 | 680 | 93.5% | 92.9% | 0.930 |
-| 10 | 1,319 | 90.8% | 89.9% | 0.899 |
-| 25 | 3,386 | 89.0% | 88.8% | 0.889 |
-| 50 | 5,325 | 83.2% | 80.6% | 0.814 |
-
-- The rows are LinearSVC with combined structured and character-TF-IDF features.
-- These per-K test scores are descriptive. The test partitions differ and have been compared during exploration.
-- The K=5 test score is not a result for all 114 genres.
-- The K=5 confusion matrix at right shows class-level errors for the combined character-text model.
-
-**Speaker:** Vivian Rincon Dib \
-**Statistics:** One stratified test split per K, evaluated after model selection. \
-**Figure cell:** `cd706ab8#1` \
 **Source:** `results/genre_topk_sweep/test.csv`
 
-## Slide 10: Required Classifiers on Structured Features (2:00)
+## Slide 26: Model Comparison and Discussion (1:40)
 
-| Model | K=5 macro-F1 | K=10 | K=25 | K=50 |
-| --- | ---: | ---: | ---: | ---: |
-| KNN | 0.603 | 0.380 | 0.290 | 0.199 |
-| Decision Tree | 0.594 | 0.407 | 0.310 | 0.211 |
-| Logistic Regression | 0.616 | 0.375 | 0.291 | 0.176 |
-| Random Forest | 0.702 | 0.515 | 0.442 | 0.321 |
-
-- These are structured-feature CV results, not the stronger text-plus-structured result on Slides 8-9.
-- Random Forest leads this required-model subset for each K in this comparison.
-
-**Speaker:** Hector Borjas \
-**Source:** `results/genre_topk_sweep/cv.csv`
-
-## Slide 11: Conclusion, Limits, and Run Status (2:00)
-
-- Conclusion: combined structured and character-TF-IDF LinearSVC leads the completed K runs, with CV macro-F1 from 0.923 (K=5) to 0.789 (K=50).
-- Character-TF-IDF features can learn artist, album, and naming conventions as well as genre clues.
-- For K=5, artist-disjoint folds scored substantially below the track-disjoint test; the fold sizes were uneven. Do not claim unseen-artist generalization.
-- The K=5, 10, 25, and 50 notebook workflows are complete. K=112 is paused at 25/28 CV tasks.
-- K=114 is unsupported under the current strict cleanup because `singer-songwriter` and `songwriter` have no clean model-pool support.
-- These results are exploratory on a repeatedly examined dataset, not an untouched external benchmark.
+- The table compares each model's best primary feature set by grouped-CV macro-F1 across K.
+- LinearSVC with combined structured and character text leads the saved primary comparisons; Random Forest is strongest among the required structured-only classifiers.
+- Text can encode artist, album, and naming conventions; track-disjoint results do not establish unseen-artist performance.
+- Saved CV tables predate the current missing-value policy; all displayed scores are provisional pending reruns.
 
 **Speaker:** Vivian Rincon Dib \
-**Visual:** Contrast track-disjoint and artist-disjoint evaluation; show K=112 as incomplete. \
-**Source:** `results/genre_topk_sweep/artist_cv.csv`, `progress.json`, and `metadata.csv`
+**Visual:** Full model-by-K comparison table generated from saved grouped-CV results. \
+**Source:** `results/genre_topk_sweep/cv.csv`
 
-## Slide 12: Questions (2:00)
+## Slide 27: Conclusion and Next Steps (1:30)
+
+- Recommended candidate for further validation: LinearSVC with combined structured and character-TF-IDF features, selected by grouped-CV macro-F1.
+- Main lesson: text features improve genre prediction, while increasing the risk that the model learns artist or naming identity.
+- Challenges include ambiguous repeated-track labels, incomplete K=112 CV, and lack of clean support for two classes at K=114.
+- Re-run K=5/10/25/50 with the current missing-value policy, then report updated metrics and class-level errors; investigate artist-disjoint performance and external data next.
+
+**Speaker:** Joseph Molina \
+**Source:** `spotify_genre_classification.ipynb`, `results/genre_topk_sweep/`
+
+## Slide 28: Questions (2:00)
 
 - Questions and discussion.
-- Use Backup Slide A for the top-K result summary and Backup Slides B-K for individual classifiers.
-- Keep CV, test, and artist-disjoint results clearly distinguished.
+- Invite questions about label selection, EDA, preprocessing, model fit, class-level errors, or generalization.
 
-**Speaker:** Joseph Molina (moderator) \
-**Visual:** Q&A; invite questions about label selection, feature engineering, model comparison, or generalization.
+**Speaker:** Joseph Molina (moderator)
 
 ## Backup Slide A: Top-K Results Summary (not timed)
 
@@ -171,110 +277,7 @@ This Markdown file is the source for visible PowerPoint slide text and tables. T
 | 25 | 16,929 | 4.726% | 0.852 | 89.0% | 0.889 |
 | 50 | 26,625 | 3.005% | 0.789 | 83.2% | 0.814 |
 
+- These saved score tables predate the current missing-value policy and should be recalculated before final submission.
+
 **Speaker:** Q&A reference \
 **Source:** `results/genre_topk_sweep/metadata.csv`, `cv.csv`, and `test.csv`
-
-## Backup Slide B: Dummy Majority Classifier (not timed)
-
-- Predicts the most frequent training genre for every example; the majority baseline falls as K increases.
-- Majority baseline accuracy: 23.519% (K=5), 12.133% (K=10), 4.726% (K=25), and 3.005% (K=50).
-- Structured-feature CV macro-F1: 0.076, 0.022, 0.004, and 0.001 for K=5, 10, 25, and 50.
-- Use it as the minimum reference, not as a meaningful genre-recognition model.
-
-**Speaker:** Joseph Molina (Q&A reference) \
-**Source:** `results/genre_topk_sweep/cv.csv` and `metadata.csv`
-
-## Backup Slide C: K-Nearest Neighbors (not timed)
-
-- KNN predicts from nearby examples using scaled audio/structured features; the registry exposes neighbor count, distance weighting, and distance metric for tuning.
-- Structured-feature CV macro-F1 by K=5/10/25/50: 0.603 / 0.380 / 0.290 / 0.199.
-- It is stronger than the majority baseline, but underperforms the text-enabled LinearSVC and Random Forest on structured inputs.
-- No KNN row appears among the selected test finalists; do not present a KNN test score.
-
-**Speaker:** Hector Borjas (Q&A reference) \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Section 5; `results/genre_topk_sweep/cv.csv`
-
-## Backup Slide D: Decision Tree (not timed)
-
-- A single interpretable tree; the registry searches depth, minimum leaf size, and class weighting.
-- Structured-feature CV macro-F1 by K=5/10/25/50: 0.594 / 0.407 / 0.310 / 0.211.
-- Results decrease as the number of labels grows; the tree is not a selected test finalist.
-- Avoid implying that a KNN or tree test result was measured when it is absent from the saved test table.
-
-**Speaker:** Hector Borjas (Q&A reference) \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Section 5; `results/genre_topk_sweep/cv.csv`
-
-## Backup Slide E: Logistic Regression (not timed)
-
-- Multinomial Logistic Regression is compared across audio, structured, text, and combined feature sets.
-- Structured-feature CV macro-F1 by K=5/10/25/50: 0.616 / 0.375 / 0.291 / 0.176.
-- The separate popularity-assisted diagnostic has test accuracy 90.6%, 87.7%, 85.1%, and 78.9% across K; it is not a primary audio/text result.
-- The primary LinearSVC feature set outperforms structured Logistic Regression in the saved CV comparison.
-
-**Speaker:** Hector Borjas (Q&A reference) \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Section 5; `results/genre_topk_sweep/cv.csv` and `test.csv`
-
-## Backup Slide F: Random Forest (not timed)
-
-- An ensemble of 300 decision trees; the registry searches tree depth, leaf size, feature sampling, and tree count.
-- Structured-feature CV macro-F1 by K=5/10/25/50: 0.702 / 0.515 / 0.442 / 0.321.
-- It is the strongest of the four required structured-feature classifiers at each tested K.
-- The selected test rows focus on LinearSVC finalists; no Random Forest test score is reported here.
-
-**Speaker:** Vivian Rincon Dib (Q&A reference) \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Section 5; `results/genre_topk_sweep/cv.csv`
-
-## Backup Slide G: Extra Trees (not timed)
-
-- Randomized tree ensemble with randomized split thresholds; the registry varies tree count, depth, and minimum leaf size.
-- Structured-feature CV macro-F1 by K=5/10/25/50: 0.681 / 0.485 / 0.401 / 0.291.
-- It trails Random Forest on the saved structured-feature CV results and is not a selected test finalist.
-- Treat these values as development comparisons, not test performance.
-
-**Speaker:** Hector Borjas (Q&A reference) \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Section 5; `results/genre_topk_sweep/cv.csv`
-
-## Backup Slide H: Histogram Gradient Boosting (not timed)
-
-- Histogram-based gradient-boosted decision trees, using structured features; the registry searches iterations, learning rate, and leaf count.
-- Structured-feature CV macro-F1 by K=5/10/25/50: 0.692 / 0.514 / 0.416 / 0.291.
-- It performs competitively with Random Forest, but has lower macro-F1 in the recorded structured-feature comparison.
-- This model does not use sparse TF-IDF text in this workflow.
-
-**Speaker:** Hector Borjas (Q&A reference) \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Section 5; `results/genre_topk_sweep/cv.csv`
-
-## Backup Slide I: RBF Support Vector Classifier (not timed)
-
-- RBF-kernel SVC is evaluated on structured features; the search varies C and gamma.
-- Structured-feature CV macro-F1 by K=5/10/25/50: 0.669 / 0.460 / 0.364 / 0.228.
-- It is stronger than the simple majority baseline, but weaker than the character-text LinearSVC.
-- No RBF SVC test score is included in the saved finalist table.
-
-**Speaker:** Hector Borjas (Q&A reference) \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Section 5; `results/genre_topk_sweep/cv.csv`
-
-## Backup Slide J: Linear Support Vector Classifier (not timed)
-
-- LinearSVC with combined structured and character-TF-IDF features is the strongest saved primary candidate at every completed K.
-- CV macro-F1 for K=5/10/25/50: 0.923 / 0.876 / 0.852 / 0.789.
-- Test accuracy/macro-F1: K=5 93.5%/0.930; K=10 90.8%/0.899; K=25 89.0%/0.889; K=50 83.2%/0.814.
-- Its high performance may reflect learnable text and identity conventions; artist-disjoint evaluation is substantially harder.
-
-**Speaker:** Vivian Rincon Dib (Q&A reference) \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Sections 5-7; `results/genre_topk_sweep/cv.csv` and `test.csv`
-
-## Backup Slide K: Multilayer Perceptron (not timed)
-
-- MLP classifier with hidden layers `(64, 32)` and early stopping; the search varies architecture and regularization.
-- Structured-feature CV macro-F1 by K=5/10/25/50: 0.650 / 0.434 / 0.353 / 0.213.
-- It beats the majority baseline but does not match the leading tree ensemble or text-enabled LinearSVC results.
-- The recorded MLP results use structured features, not the sparse character-TF-IDF representation.
-
-**Speaker:** Hector Borjas (Q&A reference) \
-**Source:** `spotify_genre_classification_deprecated.ipynb`, Section 5; `results/genre_topk_sweep/cv.csv`
-
-## Update Log
-
-- Re-centered the final deck on top-K genre classification after the project's return from popularity regression.
-- Added one untimed model slide for each of the ten registered classifiers; all performance statements distinguish grouped CV, per-K test, and artist-disjoint diagnostics.

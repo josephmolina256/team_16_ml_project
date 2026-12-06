@@ -6,16 +6,18 @@ from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 
+import joblib
 from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.util import Inches, Pt
+from sklearn.metrics import confusion_matrix
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTEBOOK_PATH = ROOT / "spotify_genre_classification_deprecated.ipynb"
+NOTEBOOK_PATH = ROOT / "spotify_genre_classification.ipynb"
 OUTLINE_PATH = ROOT / "FINAL_PRESENTATION.md"
 SPEAKER_NOTES_PATH = ROOT / "PRESENTATION_SPEAKER_NOTES.md"
 OUTPUT_PATH = ROOT / "FINAL_PRESENTATION.pptx"
@@ -44,6 +46,7 @@ class Slide:
     bullets: list
     source: str
     figure_cell: str
+    model: str
     intro: str
     table_headers: list
     table_rows: list
@@ -101,6 +104,7 @@ def parse_slide_outline(markdown):
         speaker = ""
         source = ""
         figure_cell = ""
+        model = ""
         bullets = []
         paragraphs = []
         table_lines = []
@@ -111,7 +115,7 @@ def parse_slide_outline(markdown):
                 table_lines.append(stripped)
                 continue
             metadata = re.match(
-                r"^\*\*(Speaker|Sources?|Graphic|Visual|Statistics|Figure cell):\*\*\s*(.*)$",
+                r"^\*\*(Speaker|Sources?|Graphic|Visual|Statistics|Figure cell|Model):\*\*\s*(.*)$",
                 stripped,
             )
             if metadata:
@@ -125,6 +129,8 @@ def parse_slide_outline(markdown):
                         source = candidate
                 elif label == "Figure cell":
                     figure_cell = value.strip("`")
+                elif label == "Model":
+                    model = plain_text(value)
                 continue
             if stripped.startswith("- "):
                 bullets.append(plain_text(stripped[2:]))
@@ -141,6 +147,7 @@ def parse_slide_outline(markdown):
             bullets=bullets,
             source=source,
             figure_cell=figure_cell,
+            model=model,
             intro=" ".join(paragraphs),
             table_headers=table_headers,
             table_rows=table_rows,
@@ -252,7 +259,7 @@ def add_text(slide, x, y, w, h, text, size=18, color=INK, bold=False,
     return shape
 
 
-def add_bullets(slide, x, y, w, h, items, size=17):
+def add_bullets(slide, x, y, w, h, items, size=17, space_after=10):
     shape = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     frame = shape.text_frame
     frame.clear()
@@ -268,7 +275,7 @@ def add_bullets(slide, x, y, w, h, items, size=17):
         paragraph.font.name = FONT
         paragraph.font.size = Pt(size)
         paragraph.font.color.rgb = INK
-        paragraph.space_after = Pt(10)
+        paragraph.space_after = Pt(space_after)
         paragraph.level = 0
     return shape
 
@@ -294,10 +301,12 @@ def add_table(slide, x, y, w, h, headers, rows):
     )
     table = table_shape.table
     if len(headers) == 5:
-        if "Best CV model and features" in headers:
-            proportions = [0.09, 0.16, 0.37, 0.19, 0.19]
+        if headers[0] == "Metric":
+            proportions = [0.40, 0.15, 0.15, 0.15, 0.15]
         elif headers[0] == "Model":
-            proportions = [0.30, 0.175, 0.175, 0.175, 0.175]
+            proportions = [0.34, 0.165, 0.165, 0.165, 0.165]
+        elif "Best CV model and features" in headers:
+            proportions = [0.09, 0.16, 0.37, 0.19, 0.19]
         else:
             proportions = [0.10, 0.18, 0.20, 0.27, 0.24]
         for index, proportion in enumerate(proportions):
@@ -329,35 +338,155 @@ def add_table(slide, x, y, w, h, headers, rows):
     return table_shape
 
 
-MODEL_CV_TASKS = {
-    "Backup Slide B": ("Dummy majority", "structured"),
-    "Backup Slide C": ("KNN", "structured"),
-    "Backup Slide D": ("Decision Tree", "structured"),
-    "Backup Slide E": ("Logistic Regression", "structured"),
-    "Backup Slide F": ("Random Forest", "structured"),
-    "Backup Slide G": ("Extra Trees", "structured"),
-    "Backup Slide H": ("HistGradientBoosting", "structured"),
-    "Backup Slide I": ("RBF SVC", "structured"),
-    "Backup Slide J": ("LinearSVC", "combined_char"),
-    "Backup Slide K": ("MLP", "structured"),
-}
+METRIC_FIELDS = [
+    ("Accuracy", "accuracy_mean"),
+    ("Balanced accuracy / macro recall", "balanced_accuracy_mean"),
+    ("Macro F1", "f1_macro_mean"),
+    ("Weighted F1", "f1_weighted_mean"),
+    ("Accuracy fold SD", "accuracy_std"),
+    ("Macro F1 fold SD", "f1_macro_std"),
+    ("Train macro F1", "train_f1_macro_mean"),
+]
 
 
-def load_model_cv_series():
-    scores = {}
+def load_model_cv_results():
+    rows = {}
     with CV_RESULTS_PATH.open(encoding="utf-8", newline="") as source:
         for row in csv.DictReader(source):
-            key = (row["model"], row["feature_set"])
-            scores.setdefault(key, {})[int(row["k"])] = float(row["f1_macro_mean"])
+            if row["feature_set"] in {"popularity_only", "combined_plus_popularity"}:
+                continue
+            key = (row["model"], int(row["k"]))
+            if key not in rows or float(row["f1_macro_mean"]) > float(rows[key]["f1_macro_mean"]):
+                rows[key] = row
 
-    series = {}
-    for slide_key, model_task in MODEL_CV_TASKS.items():
-        task_scores = scores.get(model_task, {})
-        missing = [k for k in (5, 10, 25, 50) if k not in task_scores]
-        if missing:
-            raise ValueError(f"{CV_RESULTS_PATH} is missing {model_task} scores for K={missing}.")
-        series[slide_key] = [task_scores[k] for k in (5, 10, 25, 50)]
-    return series
+    model_names = sorted({model for model, _ in rows})
+    expected_ks = (5, 10, 25, 50)
+    result = {}
+    for model in model_names:
+        absent = [k for k in expected_ks if (model, k) not in rows]
+        if absent:
+            raise ValueError(f"{CV_RESULTS_PATH} is missing {model} results for K={absent}.")
+        result[model] = {k: rows[(model, k)] for k in expected_ks}
+    return result
+
+
+def load_tuned_tasks():
+    if not (ROOT / "results" / "genre_topk_sweep" / "tuning.csv").exists():
+        return set()
+    with (ROOT / "results" / "genre_topk_sweep" / "tuning.csv").open(encoding="utf-8", newline="") as source:
+        return {row["task"] for row in csv.DictReader(source)}
+
+
+def load_oof_confusion(model, feature_set):
+    cache_path = ROOT / "results" / "genre_topk_sweep" / "cv_cache_v1" / "k_5" / (
+        f"{model.replace(' ', '_')}__{feature_set}.joblib"
+    )
+    if not cache_path.exists():
+        raise FileNotFoundError(f"K=5 grouped-CV cache is missing: {cache_path}")
+    oof = joblib.load(cache_path)["oof"]
+    labels = sorted(oof["true_label"].astype(str).unique())
+    matrix = confusion_matrix(oof["true_label"], oof["predicted_label"], labels=labels)
+    return labels, matrix
+
+
+def metric_table_rows(model_results):
+    rows = []
+    for label, field in METRIC_FIELDS:
+        values = []
+        for k in (5, 10, 25, 50):
+            value = float(model_results[k][field])
+            values.append(f"{value * 100:.1f} pp" if "SD" in label else f"{value:.1%}")
+        rows.append([label, *values])
+    return rows
+
+
+def add_confusion_matrix(slide, model=None, feature_set=None, labels=None, matrix=None,
+                         x=8.36, y=1.90, w=4.45, h=3.55):
+    if labels is None or matrix is None:
+        labels, matrix = load_oof_confusion(model, feature_set)
+    count = len(labels) + 1
+    shape = slide.shapes.add_table(count, count, Inches(x), Inches(y), Inches(w), Inches(h))
+    table = shape.table
+    col_w = w / count
+    for column in table.columns:
+        column.width = Inches(col_w)
+    max_value = max(1, int(matrix.max()))
+    for row in range(count):
+        for column in range(count):
+            cell = table.cell(row, column)
+            cell.margin_left = Inches(0.015)
+            cell.margin_right = Inches(0.015)
+            cell.margin_top = Inches(0.01)
+            cell.margin_bottom = Inches(0.01)
+            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+            cell.text_frame.word_wrap = True
+            cell.text_frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+            if row == 0 and column == 0:
+                text, color = "T/P", NAVY
+            elif row == 0:
+                text, color = labels[column - 1], NAVY
+            elif column == 0:
+                text, color = labels[row - 1], NAVY
+            else:
+                value = int(matrix[row - 1, column - 1])
+                text = str(value)
+                shade = value / max_value
+                color = RGBColor(219 - int(100 * shade), 239 - int(76 * shade), 240 - int(40 * shade))
+            cell.text = text
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = color
+            for paragraph in cell.text_frame.paragraphs:
+                paragraph.font.name = FONT
+                paragraph.font.size = Pt(7 if row and column else 7.5)
+                paragraph.font.bold = row == 0 or column == 0
+                paragraph.font.color.rgb = WHITE if color == NAVY else INK
+    return matrix
+
+
+def add_model_results(slide, model, model_results, tuned_tasks, bullets):
+    by_k = model_results[model]
+    headers = ["Metric", "K=5", "K=10", "K=25", "K=50"]
+    rows = metric_table_rows(by_k)
+    add_text(slide, 0.56, 1.12, 7.45, 0.33, "Best primary feature set for each K", size=11, color=NAVY, bold=True)
+    add_text(
+        slide, 0.56, 1.43, 7.55, 0.38,
+        "  |  ".join(f"K={k}: {by_k[k]['feature_set']}" for k in (5, 10, 25, 50)),
+        size=9, color=MUTED,
+    )
+    add_table(slide, 0.48, 1.90, 7.55, 3.75, headers, rows)
+    k5_feature = by_k[5]["feature_set"]
+    add_text(slide, 8.36, 1.13, 4.45, 0.55, "K=5 grouped-CV confusion matrix\n(pooled out-of-fold predictions)", size=12, color=NAVY, bold=True)
+    add_confusion_matrix(slide, model, k5_feature)
+    tuned_ks = [k for k in (5, 10, 25, 50) if f"{model} | {by_k[k]['feature_set']}" in tuned_tasks]
+    tuning_status = (
+        "Saved randomized-search finalist for " + ", ".join(f"K={k}" for k in tuned_ks) + "."
+        if tuned_ks else "Registry search ranges are defined; no randomized-search result is saved for this model."
+    )
+    train_gap = float(by_k[5]["train_f1_macro_mean"]) - float(by_k[5]["f1_macro_mean"])
+    if train_gap >= 0.15:
+        fit_note = f"K=5 train-to-CV macro-F1 gap is {train_gap:.1%}, a sign of possible overfitting."
+    elif train_gap >= 0.05:
+        fit_note = f"K=5 train-to-CV macro-F1 gap is {train_gap:.1%}; inspect for some overfitting."
+    else:
+        fit_note = f"K=5 train-to-CV macro-F1 gap is {train_gap:.1%}; little gap in this diagnostic."
+    test_note = (
+        "Selected LinearSVC finalist test metrics are summarized on Slide 18."
+        if model == "LinearSVC" else "No primary locked-test metrics are saved for this model."
+    )
+    add_bullets(
+        slide, 0.62, 5.88, 12.05, 0.78,
+        bullets[:2] + [tuning_status, fit_note, test_note], size=8, space_after=1,
+    )
+    add_text(
+        slide, 8.36, 5.48, 4.45, 0.35,
+        "K=5 macro precision is pooled OOF; later-K precision was not retained. Binary ROC/AUC does not apply to this multiclass task; consistent class probabilities were not saved.",
+        size=8, color=MUTED,
+    )
+
+
+def load_model_comparison(model_results):
+    return [[model, *(f"{float(model_results[model][k]['f1_macro_mean']):.3f}" for k in (5, 10, 25, 50))]
+            for model in sorted(model_results)]
 
 
 def load_artist_gap_metrics():
@@ -452,8 +581,7 @@ def add_feature_panel(slide):
         add_text(slide, x + 0.50, row_y + 0.25, w - 0.78, 0.40, detail, size=12, color=INK)
 
 
-def add_topk_panel(slide, rankings):
-    x, y, w, h = 7.05, 1.38, 5.70, 5.05
+def add_topk_panel(slide, rankings, x=7.05, y=1.38, w=5.70, h=5.05):
     add_panel(slide, x, y, w, h)
     add_text(slide, x + 0.24, y + 0.20, w - 0.48, 0.36, "DISCOVERY-FOLD MEAN POPULARITY", size=16, color=NAVY, bold=True)
     add_text(slide, x + 0.24, y + 0.62, w - 0.48, 0.34, "K=5 selected labels · popularity is not a model input", size=10, color=MUTED)
@@ -479,6 +607,103 @@ def add_topk_panel(slide, rankings):
         foreground.line.fill.background()
         add_text(slide, x + w - 0.82, row_y, 0.58, 0.28, f"{score:.1f}", size=10, color=NAVY, bold=True, align=PP_ALIGN.RIGHT)
     add_text(slide, x + 0.24, y + 4.45, w - 0.48, 0.34, "Complete comparisons: K=5  |  10  |  25  |  50", size=11, color=MUTED)
+
+
+def add_visual_card(slide, x, y, w, h, number, title, detail):
+    add_panel(slide, x, y, w, h)
+    add_text(slide, x + 0.18, y + 0.16, 0.48, 0.36, number, size=14, color=TEAL, bold=True)
+    add_text(slide, x + 0.18, y + 0.62, w - 0.36, 0.58, title, size=16, color=NAVY, bold=True)
+    add_text(slide, x + 0.18, y + 1.28, w - 0.36, h - 1.42, detail, size=12, color=INK)
+
+
+def add_arrow(slide, x, y, w=0.62, h=0.34):
+    arrow = slide.shapes.add_shape(
+        MSO_SHAPE.RIGHT_ARROW, Inches(x), Inches(y), Inches(w), Inches(h),
+    )
+    arrow.fill.solid()
+    arrow.fill.fore_color.rgb = TEAL
+    arrow.line.fill.background()
+    return arrow
+
+
+def add_classification_visual(slide):
+    add_text(slide, 0.72, 1.15, 12.0, 0.36, "Learn patterns from examples, then predict a genre for a track", size=16, color=MUTED)
+    input_cards = [
+        (1.65, 1.85, "AUDIO", "Tempo, energy, danceability…"),
+        (1.65, 3.05, "METADATA", "Key, mode, explicitness…"),
+        (1.65, 4.25, "TEXT", "Track, artist, album names"),
+    ]
+    for x, y, title, detail in input_cards:
+        add_panel(slide, x, y, 3.05, 0.88)
+        add_text(slide, x + 0.18, y + 0.13, 2.65, 0.25, title, size=11, color=TEAL, bold=True)
+        add_text(slide, x + 0.18, y + 0.42, 2.70, 0.27, detail, size=11, color=INK)
+    add_panel(slide, 6.05, 2.70, 2.35, 1.55)
+    add_text(slide, 6.25, 2.98, 1.95, 0.35, "CLASSIFIER", size=15, color=NAVY, bold=True, align=PP_ALIGN.CENTER)
+    add_text(slide, 6.25, 3.42, 1.95, 0.46, "Learns patterns", size=12, color=INK, align=PP_ALIGN.CENTER)
+    add_arrow(slide, 4.90, 3.26, 0.82, 0.40)
+    add_arrow(slide, 8.75, 3.26, 0.82, 0.40)
+    add_panel(slide, 9.95, 2.55, 2.45, 1.85)
+    add_text(slide, 10.15, 2.84, 2.05, 0.35, "PREDICTED GENRE", size=13, color=NAVY, bold=True, align=PP_ALIGN.CENTER)
+    add_text(slide, 10.15, 3.33, 2.05, 0.62, "one label from\nthe selected K", size=15, color=TEAL, bold=True, align=PP_ALIGN.CENTER)
+
+
+def add_project_workflow(slide):
+    steps = [
+        ("LABELS", "Rank genres\nin discovery fold"),
+        ("CLEAN", "Remove conflicts;\ndeduplicate tracks"),
+        ("COMPARE", "Grouped CV across\nfeatures and models"),
+        ("TUNE", "Tune finalists on\ndevelopment folds"),
+        ("EVALUATE", "Test once; analyze\nclass errors"),
+    ]
+    card_w, gap, x0 = 2.12, 0.34, 0.62
+    for index, (title, detail) in enumerate(steps):
+        x = x0 + index * (card_w + gap)
+        add_panel(slide, x, 2.25, card_w, 2.15)
+        add_text(slide, x + 0.16, 2.48, card_w - 0.32, 0.30, f"0{index + 1}", size=13, color=TEAL, bold=True)
+        add_text(slide, x + 0.16, 2.95, card_w - 0.32, 0.36, title, size=14, color=NAVY, bold=True)
+        add_text(slide, x + 0.16, 3.42, card_w - 0.32, 0.72, detail, size=11, color=INK)
+        if index < len(steps) - 1:
+            add_arrow(slide, x + card_w + 0.01, 3.10, gap - 0.02, 0.32)
+
+
+def add_feature_pipeline_visual(slide):
+    add_text(slide, 0.72, 1.18, 12.0, 0.36, "Fold-local transformations keep evaluation leakage-safe", size=16, color=MUTED)
+    inputs = [
+        ("AUDIO", "impute + scale"),
+        ("STRUCTURED", "impute + one-hot"),
+        ("TRACK / ARTIST / ALBUM TEXT", "word or character TF-IDF"),
+    ]
+    for index, (title, detail) in enumerate(inputs):
+        y = 1.92 + index * 1.18
+        add_panel(slide, 0.82, y, 3.15, 0.88)
+        add_text(slide, 1.02, y + 0.13, 2.75, 0.25, title, size=11, color=TEAL, bold=True)
+        add_text(slide, 1.02, y + 0.43, 2.75, 0.28, detail, size=11, color=INK)
+    add_arrow(slide, 4.28, 3.08, 0.66, 0.40)
+    add_panel(slide, 5.12, 2.18, 3.18, 2.28)
+    add_text(slide, 5.36, 2.48, 2.70, 0.38, "TRAINING-FOLD PIPELINE", size=14, color=NAVY, bold=True, align=PP_ALIGN.CENTER)
+    add_text(slide, 5.42, 3.00, 2.58, 1.02, "Fit imputers, scalers,\nencoders, and vectorizers\nusing training rows only", size=12, color=INK, align=PP_ALIGN.CENTER)
+    add_arrow(slide, 8.62, 3.08, 0.66, 0.40)
+    add_panel(slide, 9.48, 2.18, 3.02, 2.28)
+    add_text(slide, 9.72, 2.56, 2.54, 0.38, "COMBINED FEATURES", size=14, color=NAVY, bold=True, align=PP_ALIGN.CENTER)
+    add_text(slide, 9.72, 3.14, 2.54, 0.72, "Primary model inputs\n(excluding popularity)", size=12, color=TEAL, bold=True, align=PP_ALIGN.CENTER)
+
+
+def add_evaluation_flow_visual(slide):
+    steps = [
+        ("DISCOVERY", "Select supported\nlabels by popularity"),
+        ("GROUPED CV", "Compare models by\nmacro-F1"),
+        ("TUNING", "Search finalists on\ndevelopment folds"),
+        ("TEST", "Evaluate finalists;\nreport errors"),
+    ]
+    card_w, gap, x0 = 2.70, 0.48, 0.72
+    for index, (title, detail) in enumerate(steps):
+        x = x0 + index * (card_w + gap)
+        add_panel(slide, x, 2.28, card_w, 2.10)
+        add_text(slide, x + 0.18, 2.53, card_w - 0.36, 0.30, f"0{index + 1}", size=13, color=TEAL, bold=True)
+        add_text(slide, x + 0.18, 3.00, card_w - 0.36, 0.34, title, size=15, color=NAVY, bold=True)
+        add_text(slide, x + 0.18, 3.47, card_w - 0.36, 0.70, detail, size=11, color=INK)
+        if index < len(steps) - 1:
+            add_arrow(slide, x + card_w + 0.06, 3.10, gap - 0.12, 0.32)
 
 
 def add_evaluation_panel(slide):
@@ -593,7 +818,7 @@ def add_cover(prs, item):
     return slide
 
 
-def add_content_slide(prs, item, cells, model_cv_series, artist_gap_metrics):
+def add_content_slide(prs, item, cells, model_results, tuned_tasks):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     slide.background.fill.solid()
     slide.background.fill.fore_color.rgb = PAPER
@@ -606,45 +831,42 @@ def add_content_slide(prs, item, cells, model_cv_series, artist_gap_metrics):
     add_text(slide, 0.58, 0.33, 12.1, 0.65, item.title, size=27, color=NAVY, bold=True)
 
     if item.key == "Slide 3":
-        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
-        if not item.figure_cell:
-            raise ValueError("Slide 3 needs a **Figure cell:** reference.")
-        add_topk_panel(slide, topk_popularity_values(cells, item.figure_cell))
+        add_classification_visual(slide)
     elif item.key == "Slide 5":
-        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
-        add_feature_panel(slide)
-    elif item.key == "Slide 6":
-        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
-        add_evaluation_panel(slide)
+        add_text(slide, 0.72, 1.10, 12.0, 0.30, item.bullets[0], size=13, color=INK)
+        add_topk_panel(slide, topk_popularity_values(cells, item.figure_cell), x=0.82, y=1.53, w=11.70, h=4.90)
     elif item.key == "Slide 7":
-        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=15)
-        add_model_family_panel(slide)
+        add_text(slide, 0.72, 1.12, 12.0, 0.34, item.bullets[0], size=13, color=INK)
+        add_text(slide, 0.70, 1.72, 5.85, 0.28, "Audio-feature distributions", size=13, color=NAVY, bold=True)
+        add_picture_fit(slide, figure_bytes(cells, "eda-rubric-code#1"), 0.62, 2.02, 5.95, 4.30)
+        add_text(slide, 6.88, 1.72, 5.85, 0.28, "Standardized feature profiles by genre", size=13, color=NAVY, bold=True)
+        add_picture_fit(slide, figure_bytes(cells, item.figure_cell), 6.78, 2.02, 5.95, 4.30)
     elif item.key == "Slide 8":
-        add_table(slide, 0.45, 1.45, 6.65, 3.75, item.table_headers, item.table_rows)
-        add_score_panel(
-            slide, 7.30, 1.45, 5.45, 3.75,
-            model_cv_series["Backup Slide J"],
-            "CV macro-F1 by class count",
-            "LinearSVC · structured + character text",
+        add_bullets(slide, 0.65, 1.45, 4.2, 5.0, item.bullets, size=13)
+        add_picture_fit(slide, figure_bytes(cells, item.figure_cell), 4.95, 1.38, 7.95, 5.25)
+    elif item.key == "Slide 10":
+        add_text(slide, 0.72, 1.14, 12.0, 0.34, item.bullets[0], size=13, color=INK)
+        add_project_workflow(slide)
+    elif item.key == "Slide 12":
+        add_text(slide, 0.72, 1.14, 12.0, 0.34, item.bullets[0], size=13, color=INK)
+        add_feature_pipeline_visual(slide)
+    elif item.key == "Slide 14":
+        add_text(slide, 0.72, 1.14, 12.0, 0.34, item.bullets[0], size=13, color=INK)
+        add_evaluation_flow_visual(slide)
+    elif item.model:
+        add_model_results(slide, item.model, model_results, tuned_tasks, item.bullets)
+    elif item.key == "Slide 25":
+        if item.intro:
+            add_text(slide, 0.58, 1.10, 12.0, 0.52, item.intro, size=13, color=INK)
+        add_table(slide, 0.45, 1.75, 12.4, 3.7, item.table_headers, item.table_rows)
+        add_bullets(slide, 0.65, 5.70, 12.0, 0.85, item.bullets, size=12)
+    elif item.key == "Slide 26":
+        add_table(
+            slide, 0.48, 1.35, 12.35, 4.75,
+            ["Model", "K=5", "K=10", "K=25", "K=50"],
+            load_model_comparison(model_results),
         )
-        if item.bullets:
-            add_bullets(slide, 0.65, 5.35, 12.0, 1.15, item.bullets, size=12)
-    elif item.key == "Slide 9" and item.table_rows and item.figure_cell:
-        add_table(slide, 0.45, 1.4, 7.65, 3.7, item.table_headers, item.table_rows)
-        add_picture_fit(slide, figure_bytes(cells, item.figure_cell), 8.35, 1.4, 4.35, 3.7)
-        if item.bullets:
-            add_bullets(slide, 0.65, 5.25, 12.0, 1.3, item.bullets, size=12)
-    elif item.key == "Slide 11":
-        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
-        add_artist_gap_panel(slide, *artist_gap_metrics)
-    elif item.key in MODEL_CV_TASKS:
-        add_bullets(slide, 0.65, 1.35, 6.05, 5.2, item.bullets, size=14)
-        subtitle = "Combined + character TF-IDF" if item.key == "Backup Slide J" else "Structured features"
-        color = TEAL if item.key == "Backup Slide J" else NAVY
-        add_score_panel(
-            slide, 7.05, 1.38, 5.70, 5.05,
-            model_cv_series[item.key], "Grouped CV macro-F1", subtitle, color,
-        )
+        add_bullets(slide, 0.65, 6.12, 12.0, 0.52, item.bullets, size=9, space_after=2)
     elif item.table_rows and item.figure_cell:
         add_table(slide, 0.5, 1.4, 7.65, 3.7, item.table_headers, item.table_rows)
         add_picture_fit(slide, figure_bytes(cells, item.figure_cell), 8.35, 1.4, 4.35, 3.7)
@@ -669,7 +891,6 @@ def add_content_slide(prs, item, cells, model_cv_series, artist_gap_metrics):
     add_footer(slide, item)
     return slide
 
-
 def build_deck():
     if not OUTLINE_PATH.exists():
         raise FileNotFoundError(f"Slide outline not found: {OUTLINE_PATH}")
@@ -684,8 +905,8 @@ def build_deck():
         raise ValueError(f"Speaker notes are missing slide sections: {missing_notes}")
 
     cells = load_notebook_figures()
-    model_cv_series = load_model_cv_series()
-    artist_gap_metrics = load_artist_gap_metrics()
+    model_results = load_model_cv_results()
+    tuned_tasks = load_tuned_tasks()
     prs = Presentation()
     prs.slide_width = Inches(WIDTH)
     prs.slide_height = Inches(HEIGHT)
@@ -698,7 +919,7 @@ def build_deck():
         if item.number == "1":
             slide = add_cover(prs, item)
         else:
-            slide = add_content_slide(prs, item, cells, model_cv_series, artist_gap_metrics)
+            slide = add_content_slide(prs, item, cells, model_results, tuned_tasks)
         slide.notes_slide.notes_text_frame.text = notes[item.key]
 
     prs.save(OUTPUT_PATH)

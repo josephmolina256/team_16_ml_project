@@ -15,7 +15,7 @@ from nbclient import NotebookClient
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTEBOOK_PATH = ROOT / "spotify_genre_classification_deprecated.ipynb"
+NOTEBOOK_PATH = ROOT / "spotify_genre_classification.ipynb"
 RESULTS_DIR = ROOT / "results" / "genre_topk_sweep"
 K_VALUES = (5, 10, 25, 50, 112)
 NOTEBOOK_TIMEOUT_SECONDS = 48 * 60 * 60
